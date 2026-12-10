@@ -258,7 +258,7 @@ if ($DryRun) {
     Say ""
     Info "DryRun 模式：以下動作『不會』執行"
     Say "  · 把 OWNER 換成 $slug（server/package.json + CHANGELOG.md）"
-    Say "  · 分支改名 $Branch"
+    Say "  · 確保分支是 $Branch（DSH 需要 master）"
     Say "  · git remote add origin $remoteUrl"
     if ($ghAuthed) { Say "  · gh repo create $slug --$Visibility --source . --push" }
     else { Say "  · git push -u origin $Branch（需先手動建 repo 與設定認證）" }
@@ -294,13 +294,14 @@ foreach ($rel in @("server\package.json", "CHANGELOG.md")) {
     }
 }
 
-# 分支改名
+# 分支：預設維持 master（DSH 等工作區工具會找 master，不要改成 main）
 $current = (git branch --show-current).Trim()
 if ($current -ne $Branch) {
+    if ($Branch -eq "main") { Warn "注意：本地分支改成 main 後，某些工具（含 DSH）會找不到 master 而無法建立 session" }
     git branch -M $Branch
     Good "分支已改名：$current → $Branch"
 } else {
-    Info "分支已是 $Branch"
+    Info "分支維持 $Branch（DSH 相容）"
 }
 
 # remote
