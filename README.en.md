@@ -1,116 +1,73 @@
 # GTA6Coop
 
-**Unofficial private co-op for GTA VI on PC.** Runs the Xbox Series build of *Grand Theft Auto VI*
-through the [LARP](https://github.com/larpcity/larp) compatibility layer on Windows, and lets you and
-your friends see each other in the same world.
+Unofficial private co-op for GTA VI on PC. It runs the Xbox Series build of *Grand Theft Auto VI*
+through the [LARP](https://github.com/larpcity/larp) compatibility layer on Windows, and lets players
+connected to the same server see each other's characters.
 
-Press **F7** in game, pick a server, connect. That's it.
+Press **F7** in game, pick a server, connect. That is all you need to remember: install the plugin,
+know the server address.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#requirements)
-[![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#server)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#server-and-dashboard)
 [![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
 
 [繁體中文](README.md) · [Server deployment](deploy/README.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
 
 ---
 
-## Project at a glance
+## Three parts
 
-GTA6Coop is an experimental private-coop package built around three connected pieces:
-
-| Piece | Purpose |
+| Part | What it does |
 |---|---|
-| **In-game plugin** | Shows servers, connects players, syncs position and orientation, and renders remote players |
-| **UDP relay server** | Passes live player state between clients and exposes a read-only local dashboard |
-| **Dashboard** | Displays online players, map trails, network traffic, 60-second history, and join/leave events |
-
-The implementation focuses on lightweight state relay rather than a hosted matchmaking platform:
-players can run their own relay, manage a small private roster, and monitor activity from one browser window.
+| In-game plugin (C++ `.asi`) | Server list, connection, position/heading sync, remote player stand-ins |
+| UDP relay server (Node.js) | Forwards live player state between clients; no authoritative simulation |
+| Web dashboard | Players online, movement trails, packet rates, 60-second history, join/leave events |
 
 ---
 
-## What it is / what it is not
+## What it does / what it does not
 
-| It is | It is not |
+| It does | It does not |
 |---|---|
-| An in-game server browser (F7) that can join **anyone's** server | ❌ A way to connect to official GTA Online |
-| Real-time player position/heading sync at 20 Hz | ❌ Mission, story or save-game sync |
-| Remote players rendered as NPC stand-ins (`spawnPed`) | ❌ Authoritative simulation (relay runs no game physics) |
-| **Walk/run animation, vehicles and held weapons** (v1.1) | ❌ Real anti-cheat (server-side sanity checks only) |\n| A one-command UDP relay server (Node.js, zero npm deps) | ❌ Encryption (planned) |
-| A read-only web dashboard (who's online, where, latency, events) | ❌ A public server-list service (planned) |
+| In-game server browser (F7) that can join anyone's server | Connect to official GTA Online |
+| Real-time position/heading sync, 20 Hz by default | Sync missions, story or save games |
+| Walk/run animation sync (v1.1 — remote players no longer glide) | Authoritative simulation; the relay runs no game physics |
+| Remote players driving vehicles (v1.1 — spawns the matching vehicle and seats the stand-in) | Anti-cheat; there are only server-side sanity checks |
+| Held-weapon appearance sync (v1.1 — visual only, no damage) | Encryption |
+| A UDP relay server started with one command (Node.js, zero npm dependencies) | A public server-list service |
+| A read-only web dashboard: who is online, where, latency, events | |
 
 > This project ships **no Rockstar game files, assets or keys**. You must own a copy of the game.
-> Not affiliated with Rockstar Games or Take-Two Interactive.
-
----
-
-## Features
-
-### In-game server browser (F7)
-
-![In-game server browser](docs/screenshot-browser.jpg)
-
-- Every row shows **players / latency / password required**, queried with an `INFO_REQ` packet —
-  the client **does not join**, and leaves no ghost player behind.
-- `↑↓` or `W/S` to select, `Enter`/`F` to connect, `R` re-probe, `A` type an address, `H` help, `Esc` close.
-- Green dot marks the server you are connected to; the selected row shows the server's self-reported
-  name and uptime.
-- Manually typed servers are written back to the list file.
-- The last connected server is remembered across game restarts.
-
-### In-game HUD (F5)
-
-![HUD](docs/screenshot-hud.jpg)
-
-Server name, address, player count, latency, and per-player distance/state.
-
-### Server dashboard (browser)
-
-![Server dashboard](docs/screenshot-panel.jpg)
-
-```bash
-node server/index.js --port 24888 --name "My server" --dashboard 8080
-```
-
-Live minimap with trails and a scale bar, 60-second history charts, packet rates, event log.
-`tools/server-window.ps1` opens it as a standalone Edge/Chrome app window (closing the window stops the server).
-
----
-
-### Character-library launcher
-
-Double-click **`launcher\啟動啟動器.bat`** for a single window that manages:
-
-- **Profiles** — each with its own nickname, server, sync options and a **save backup/restore** (~1.3 MB)
-- **One-click launch** — applies the profile, then starts the game through LARP (Xbox Series X/S mode)
-- **Server status** — players, latency, password flag (probing never joins the server)
-- **Game log** tail
-
-Restoring a save always snapshots the current one first. See [launcher/README.md](launcher/README.md).
+> Not affiliated with Rockstar Games or Take-Two Interactive, and not endorsed by them.
 
 ---
 
 ## Requirements
 
 - Windows 10/11 x64
-- A working **LARP** (or another VIctory-family layer) setup that can already reach the in-game world
-- Game build **Xbox Series v1.0.2.1** only
-  (PE timestamp of `game_scarlett_master.exe` must be `0x6AF783D4`; the plugin refuses to run otherwise)
-- Node.js 18+ for the relay server (local or cloud)
+- A working **LARP** (or another VIctory-family layer) setup that already reaches the in-game world
+- Game build **Xbox Series v1.0.2.1** and nothing else
+  (PE timestamp of `game_scarlett_master.exe` must be `0x6AF783D4`; the plugin refuses to load otherwise)
+- Node.js 18+ for the relay server, local or cloud
 
 ---
 
-## Quick start
+## Getting started
 
-### A. I just want to play
+### A. Use the launcher (least fuss)
 
-1. Get `GTA6Coop-Client-*.zip` from your host (your server address is already baked in)
-2. Extract → double-click **`安裝到LARP.bat`** (install into LARP)
-3. Optional: **`檢查伺服器.bat`** to verify connectivity before launching
+1. Unpack the `GTA6Coop-Client-*.zip` your host gave you
+2. Double-click **`launcher\啟動啟動器.bat`** → add a profile (nickname and server) → click launch (X)
+
+### B. Install by hand and join someone else's server
+
+1. Get the `GTA6Coop-Client-*.zip` from your host — the server address is already in it
+2. Extract, then double-click **`安裝到LARP.bat`**
+3. Double-click **`檢查伺服器.bat`** to confirm connectivity — no need to start the game
 4. Launch the game via LARP, press **F7**, pick a server, `Enter`
 
-### B. I want to host
+### C. Host your own server
 
 ```powershell
 cd <repo>\server
@@ -118,11 +75,10 @@ node index.js --port 24888 --max-players 8 --password yourpassword --name "My se
 ```
 
 Point friends' `mods\GTA6Coop.ini` at your IP, or add your server to their `mods\GTA6Coop.servers`.
-
-Cloud hosting (Ubuntu one-liner, systemd, firewall, dashboard over SSH tunnel) →
+For cloud hosting (Ubuntu one-liner, systemd, firewall rules, dashboard over an SSH tunnel), see
 **[deploy/README.md](deploy/README.md)**.
 
-### C. I want to build from source
+### D. Build from source
 
 ```powershell
 pwsh -ExecutionPolicy Bypass -File .\plugin\build\build.ps1 -Toolchain "C:\tools\mingw64"
@@ -130,53 +86,107 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Server <host> -PlayerN
 ```
 
 Requires a portable **MinGW-w64** toolchain (x86_64, posix-seh, UCRT). Visual Studio is not needed.
-Output: `dist\GTA6Coop.asi` — an x64 DLL that only depends on KERNEL32, WS2_32 and the system UCRT.
+Output: `dist\GTA6Coop.asi`, an x64 DLL depending only on KERNEL32, WS2_32 and the system UCRT.
 
-### D. Publish to GitHub
+### E. Publish to GitHub
 
 ```powershell
 cd <repo>
 pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser yourname
 ```
 
-Runs safety checks first (no game files, no oversized blobs, no personal paths), then replaces the
-`OWNER` placeholders, keeps the branch on `master`, sets the remote and — if the `gh` CLI is
-authenticated — creates the repository and pushes. Options: `-DryRun`, `-SkipPush`,
-`-Visibility public`, `-RepoName`.
+It runs safety checks first (no game files, no oversized blobs, no personal paths in version control)
+and only proceeds if all of them pass: it replaces the `OWNER` placeholders in the docs, keeps the
+branch on `master`, sets the remote, and creates and pushes the repository when the `gh` CLI is
+authenticated. Options: `-DryRun`, `-SkipPush`, `-Visibility public`, `-RepoName`.
 
 ---
 
-## In-game keys
+## In game
+
+### Server browser (F7)
+
+![In-game server browser](docs/screenshot-browser.jpg)
+
+Each row shows player count, latency and whether a password is required. Those numbers come from an
+`INFO_REQ` query packet: querying does not join the server and leaves no ghost player behind.
+
+- `↑↓` or `W S` to select, `Enter`/`F` to connect, `R` to re-probe, `A` to type an address, `H` for help, `Esc` to close
+- `PgUp`/`PgDn` to page, `Home`/`End` to jump to the first and last row
+- A green dot marks the server you are connected to; the selected row shows the server's self-reported
+  name and uptime
+- Addresses you type manually are written back to the list file and survive restarts
+- The last connected server is remembered, so the game reconnects on next launch
+
+### Status panel (F5)
+
+![HUD](docs/screenshot-hud.jpg)
+
+Server name and address, player count, latency, and each player's distance and state.
+
+### Keys
 
 | Key | Action | Configurable in `GTA6Coop.ini` |
 |---|---|---|
 | **F7** | Server browser | `menu_key = F7` |
-| **F5** | HUD | `hud_key = F5` |
+| **F5** | Status panel (HUD) | `hud_key = F5` |
 | **F6** | Reconnect to current server | fixed |
 | **F3** | Player name tags | fixed |
 | F4 | ViceHook's own menu (third-party) | — |
 | F9 | LARP's frame-rate panel (deliberately avoided) | — |
 
-Inside the menu: `↑↓`/`W S`, `PgUp`/`PgDn`, `Home`/`End`, `Enter`/`F` connect, `R` re-probe,
-`A` type an address, `H` help, `Esc` close.
+Inside the menu: `↑↓`/`W S` select, `PgUp`/`PgDn` page, `Home`/`End` jump, `Enter`/`F` connect,
+`R` re-probe, `A` type an address, `H` help, `Esc` close.
 
-> While the menu is open, gamepad navigation is blocked; the keyboard still reaches the game,
-> so W/S browsing can move your character. Known trade-off — see [docs/SERVER_BROWSER.md](docs/SERVER_BROWSER.md).
+> While the menu is open, gamepad navigation is blocked but the keyboard still reaches the game, so
+> browsing with `W`/`S` can move your character. Known trade-off — see
+> [docs/SERVER_BROWSER.md](docs/SERVER_BROWSER.md).
 
----
+### Server list file
 
-## Server list file
-
-`mods\GTA6Coop.servers`, one server per line:
+`mods\GTA6Coop.servers`, one server per line, formatted `name | host:port | password`:
 
 ```text
-# name | host:port | password
+# comments start with # or ;
 Local        | 127.0.0.1:24888 |
 Alice's      | 1.2.3.4:24888 |
 Bob's        | play.example.com:24888 | hispassword
 ```
 
-Edit, save, press **F7** then **R** in game — no restart needed.
+Name and password may both be left empty. Save, then press **F7** and **R** in game — no restart needed.
+
+---
+
+## Character-library launcher
+
+For people who would rather not edit an ini. Double-click **`launcher\啟動啟動器.bat`** for one window
+that handles:
+
+- **Profiles** — each with its own nickname, server and sync options, plus a **save backup and restore**
+  (~1.3 MB per profile)
+- **One-click launch** — applies the profile, then starts the game through LARP in Xbox Series X/S mode
+- **Server status** — player count, latency, password flag (probing never joins the server)
+- **Game log** tail — the end of `play.log`, so a failed launch does not mean hunting through folders
+
+Restoring a save always snapshots the current one first, so a mis-click is recoverable. See
+[launcher/README.md](launcher/README.md) for the features and the HTTP API.
+
+---
+
+## Server and dashboard
+
+```bash
+node server/index.js --port 24888 --name "My server" --dashboard 8080
+```
+
+The relay uses only Node.js built-ins — **no `npm install`**. Adding `--dashboard <port>` starts a
+read-only web dashboard, bound to `127.0.0.1` by default:
+
+![Server dashboard](docs/screenshot-panel.jpg)
+
+Minimap with trails and a scale bar, 60-second history charts, packet rates, event log.
+`tools\server-window.ps1` opens it as a standalone Edge/Chrome app window; closing the window stops
+the server.
 
 ---
 
@@ -193,12 +203,12 @@ Player A                     Relay server                    Player B
                             web dashboard
 ```
 
-- **Client**: a C++ `.asi` plugin loaded by [ViceHook](https://github.com/0x000null/vicehook).
-  It reads local player state through game natives, spawns NPC stand-ins with `spawnPed()` and
-  writes their coordinates/heading every frame.
-- **Server**: pure Node.js UDP relay. **No authoritative simulation** — it only relays positions
-  and applies basic sanity checks.
-- **Protocol**: G6CP v1 — see [docs/PROTOCOL.md](docs/PROTOCOL.md) (includes test vectors).
+- **Client**: a C++ `.asi` plugin loaded by [ViceHook](https://github.com/0x000null/vicehook). It reads
+  local player state through game natives, spawns NPC stand-ins with `spawnPed()` and writes their
+  coordinates and heading every frame.
+- **Server**: a UDP relay in plain Node.js. It forwards positions and applies basic sanity checks;
+  there is **no authoritative simulation**.
+- **Protocol**: G6CP v2 — see [docs/PROTOCOL.md](docs/PROTOCOL.md), which includes test vectors.
 
 ---
 
@@ -206,7 +216,7 @@ Player A                     Relay server                    Player B
 
 ```
 GTA6Coop/
-├─ plugin/           C++ .asi client (src/ + build/build.ps1)
+├─ plugin/           C++ client (.asi): src/ + build/build.ps1
 ├─ server/           UDP relay + dashboard + self-test (Node.js)
 ├─ launcher/         character-library launcher (Node + web UI)
 ├─ deploy/           cloud deployment: systemd / Docker / client-pack sources
@@ -223,50 +233,60 @@ GTA6Coop/
 ## Testing
 
 ```bash
-# relay server: 27 checks (protocol vectors, relay, timeout, rate limit, bad packets, rotation)
-cd server && npm test
+# relay server self-test: protocol vectors, relay, timeout, rate limit, bad packets, rotation
+cd server && npm test          # or: node test/selftest.js
 
-# client decoder vs real server: 16 bit-exact checks
+# client decoder vs a real server, bit-exact (start a test server first)
+node server/index.js --port 24899 --quiet &
 node tools/verify-wire.js --port 24899
 
-# see the dashboard without players
+# dashboard without real players: simulate 5 of them walking around
 node server/index.js --port 24888 --dashboard 8080
 node tools/sim-players.js --port 24888 --count 5 --seconds 300
 ```
 
 ---
 
-## Verified / known limitations
+## Tested status and limitations
 
-Verified on real hardware (RTX 4060 Ti, LARP v1.2.6-rc.1, game v1.0.2.1): plugin load and script
-registration, handshake, reading real coordinates/health/64-bit model key, HUD rendering, remote
-stand-in spawning (0.94 m error, correct heading conversion), peer cleanup on disconnect, F7 menu
-open/probe/navigate, relay server 27/27 self-test, bit-exact protocol alignment 16/16, dashboard live updates.
+> **v1.1 is a breaking protocol upgrade (G6CP v1 → v2)**: `STATE` 34 → 46 bytes, `PEER` 47 → 51 bytes.
+> Client and server must be updated together; older builds get `REJECT(2)`.
 
-Limitations:
+Verified on real hardware (RTX 4060 Ti, LARP v1.2.6-rc.1, game v1.0.2.1):
 
-- Vehicle collision/damage is not synced; weapons are visual only (no damage sync)
-- No authoritative simulation; a malicious client can report bogus positions
-- Plaintext UDP; `--password` is only a "fat finger" guard → use WireGuard/Tailscale for privacy
-- Recommended ≤ 17 players; no persistence, no ban/kick
-- Connecting by pressing `Enter` from the in-game list could not be verified automatically on the
-  test machine due to synthetic-input limitations — please confirm manually
+- Plugin load, script registration, handshake with the server
+- Reading real coordinates, health and the 64-bit model key; HUD rendering
+- Remote stand-in spawning (0.94 m position error, heading conversion correct)
+- Peer cleanup on disconnect, reconnect state machine
+- F7 menu open and probe (player count, latency, dead servers shown as "no response"), arrow-key selection
+- Relay self-test 27/27, bit-exact protocol alignment 16/16, dashboard updating live
+
+Not yet verified, and known limitations:
+
+- The v1.1 animation, vehicle and weapon sync has **not been seen in game yet**
+- Vehicle collisions and damage are not synced; weapons are visual only, with no damage
+- The relay is not authoritative — a malicious client can report bogus positions, though it cannot
+  touch your save game
+- Plaintext UDP; `--password` is a fat-finger guard, not a security control → use WireGuard or
+  Tailscale to reach the internet
+- Recommended ≤ 17 players; no persistence, no ban or kick
+- Switching servers by pressing `Enter` in the in-game list could not be verified automatically on the
+  test machine because of synthetic-input limitations — please confirm it manually
 
 ---
 
 ## License & credits
 
-- This project: **MIT** (see [LICENSE](LICENSE))
-- **[ViceHook](https://github.com/0x000null/vicehook)** — MIT, © 2026 Ethan Aldrich: script hook and
-  `.asi` loader this project builds on (vendored in `vendor/`)
-- **[LarpCity / VIctory](https://github.com/larpcity/larp)** — GPL-3.0: Xbox→Windows compatibility
-  layer (**not** vendored; runtime dependency only)
+- This project: **MIT**, see [LICENSE](LICENSE)
+- **[ViceHook](https://github.com/0x000null/vicehook)** — MIT, © 2026 Ethan Aldrich: the script hook and
+  `.asi` loader this project builds on, vendored in `vendor/`
+- **[LarpCity / VIctory](https://github.com/larpcity/larp)** — GPL-3.0: the Xbox→Windows compatibility
+  layer. **Not** vendored; a runtime dependency only
 - **ScriptHook VI / NativeDB** — CC BY 4.0: source of the `natives.h` data
 - Full third-party notices: [NOTICE.md](NOTICE.md)
 
 ## Disclaimer
 
-For personal research and private sessions between friends only. This project **cannot** connect to
-any official Rockstar online service and contains no game files, assets or keys. You must own a copy
-of the game and accept all risk. GTA, Grand Theft Auto and Rockstar Games are trademarks of
-Take-Two Interactive.
+For personal research and private sessions between friends only. This project **cannot** connect to any
+official Rockstar online service, and contains no game files, assets or keys. You must own a copy of the
+game and accept all risk. GTA, Grand Theft Auto and Rockstar Games are trademarks of Take-Two Interactive.

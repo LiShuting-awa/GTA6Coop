@@ -1,7 +1,8 @@
 // GTA6Coop — 遊戲內伺服器列表選單
 //
 // 用 ViceHook 的 2D overlay 繪製（drawRect / drawText），全部座標是 0..1 的視窗比例。
-// 開啟時每一幀呼叫 blockGameInput()，把鍵盤從遊戲那邊擋掉，避免邊選單邊開車。
+// 開啟時每一幀呼叫 blockGameInput(2)，只擋手把的十字鍵與 A/B —— 鍵盤必須放過去，
+// 否則 ViceHook 收不到插件自己的按鍵事件，選單就動不了。
 //
 // 按鍵（可在 GTA6Coop.ini 改）：
 //   F7        開/關選單（預設；F9 留給 LARP 的幀率面板）

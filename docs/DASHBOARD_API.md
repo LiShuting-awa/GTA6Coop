@@ -1,4 +1,4 @@
-# 伺服器可視化面板 — API 契約（v1）
+# 伺服器可視化面板 — API 契約
 
 面版的資料來源是伺服器同一個行程內的 HTTP 服務，**只讀**、不改任何遊戲/網路行為。
 
@@ -28,8 +28,8 @@
   "now": 1765332000123,              // 伺服器毫秒時間
 
   "server": {
-    "version": 1,                    // 協定版本（G6CP）
-    "pluginVersion": "0.1.0",        // 面板版本
+    "version": 2,                    // 協定版本（G6CP）
+    "pluginVersion": "1.1.0",        // 面板版本
     "listening": true,               // UDP 是否在聽
     "bind": "0.0.0.0",
     "port": 24888,                   // UDP 遊戲埠
@@ -38,6 +38,7 @@
     "hz": 20,                        // 快照頻率
     "timeoutMs": 6000,
     "password": true,                // 有沒有設密碼
+    "serverName": "阿明的伺服器",     // --name / SERVER_NAME，沒設時是 ""
     "sessionId": 3684267739,         // 伺服器 session（重啟會變）
     "startedAt": 1765331900000,      // 啟動時間（ms）
     "uptimeMs": 100123,
@@ -57,6 +58,8 @@
       "flags": 4,                     // bit0 在車上, bit1 死亡, bit2 步行, bit3 空中
       "inVehicle": false,             // flags 解析後的方便欄位
       "dead": false,
+      "onFoot": true,
+      "inAir": false,
       "health": 93,
       "lastSeq": 123,
       "modelKey": "6b13b6b43f959856", // 16 進位字串（可能為 "0"）

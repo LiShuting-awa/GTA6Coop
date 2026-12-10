@@ -1,4 +1,4 @@
-# GTA6Coop 通訊協定 v1（G6CP）
+# GTA6Coop 通訊協定 v2（G6CP）
 
 本文件是**客戶端插件（C++ `.asi`）與伺服器（Node.js）之間唯一的契約**。
 兩邊實作必須逐位元一致。改動本檔 = 同時改兩邊 + 升 `VERSION`。
@@ -92,7 +92,9 @@
 | 24 | `f32` | `heading` | 0..360 度 |
 | 28 | `f32` | `speed` | 公尺/秒（`GET_ENTITY_SPEED`） |
 | 32 | `u8` | `flags` | bit0 `inVehicle`、bit1 `dead`、bit2 `onFoot`、bit3 `inAir` |
-| 33 | `u8` | `health` | 0..255，由 `GET_ENTITY_HEALTH` 正規化 |\n| 34 | `u64` | `vehicleModelKey` | **v2**：正在駕駛／乘坐的載具 64-bit model key；步行為 `0` |\n| 42 | `u32` | `weaponHash` | **v2**：目前手上的武器 hash；徒手為 `0`（純視覺同步） |
+| 33 | `u8` | `health` | 0..255，由 `GET_ENTITY_HEALTH` 正規化 |
+| 34 | `u64` | `vehicleModelKey` | **v2**：正在駕駛／乘坐的載具 64-bit model key；步行為 `0` |
+| 42 | `u32` | `weaponHash` | **v2**：目前手上的武器 hash；徒手為 `0`（純視覺同步） |
 
 > 不在 `STATE` 裡送 model key（在 `HELLO` 送一次即可）。
 
@@ -102,7 +104,7 @@
 |---|---|---|
 | 8 | `u32` | `serverTick` |
 | 12 | `u8` | `count` |
-| 13 | — | `count` 筆 `PEER` 記錄連續堆放（每筆 **51 + nameLen** bytes（v2；v1 為 47），已修正原文件 42 的筆誤） |
+| 13 | — | `count` 筆 `PEER` 記錄連續堆放，每筆 **51 + nameLen** bytes（v1 為 47 + nameLen） |
 
 `PEER` 記錄：
 
@@ -120,7 +122,8 @@
 | 30 | `u8` | `nameLen` |
 | 31 | `char[nameLen]` | `name` |
 | +0 | `u64` | `modelKey` | 該玩家的 64-bit model key（可能為 0） |
-| +8 | `u64` | `vehicleModelKey` | 在車上時的載具 model key，否則 `0` |\n| +16 | `u32` | `weaponHash` | **v2**：手上武器 hash，徒手 `0` |
+| +8 | `u64` | `vehicleModelKey` | 在車上時的載具 model key，否則 `0` |
+| +16 | `u32` | `weaponHash` | **v2**：手上武器 hash，徒手 `0` |
 
 - `count = 0` 合法（線上只有自己）。
 - 客戶端以「本快照有沒有這個 `playerId`」判定加入/離開，不做另外的廣播。
@@ -217,11 +220,12 @@ HELLOING ──(12 秒無回應)──> 顯示 "server unreachable"，改每 4 �
 CONNECTED ──(每 1/syncHz 送 STATE；每 2s 送 PING)──> CONNECTED
 CONNECTED ──(4 秒沒收到任何 SNAPSHOT)──> STALE (UI 標紅，仍持續送 STATE)
 STALE ──(收到 SNAPSHOT)──> CONNECTED
+CONNECTED/STALE ──(8 秒完全沒收到 SNAPSHOT)──> HELLOING (清空所有 peer，重新握手)
 CONNECTED/STALE ──(按重連鍵 / BYE)──> HELLOING
 ```
 
-- 客戶端**永遠不做**「被踢」判定，只顯示狀態。
-- 若 `SNAPSHOT` 的 `sessionId` 概念不存在，改用：`serverTimeMs` 出現**倒退**超過 5 秒 → 視為新伺服器，清空所有 peer。
+- 客戶端**永遠不做**「被踢」判定，只顯示狀態；被伺服器移除時靠上面那條 8 秒逾時自己重連。
+- `WELCOME.sessionId` 目前只寫入日誌供除錯，客戶端不用它判定「換了一台伺服器」。
 
 ### 伺服器
 
@@ -236,10 +240,13 @@ CONNECTED/STALE ──(按重連鍵 / BYE)──> HELLOING
 
 - `playerId` 從 1 遞增配置，超過 65535 回繞時跳過使用中的 id。
 - 每來源封包速率上限 **200 pkt/s**，超過直接丟棄（不踢）。
-- `STATE.seq` 不比 `lastSeq` 大就**覆蓋但不更新 `lastSeq`**（避免亂序舊包覆蓋新位置）。
-- 快照頻率預設 20 Hz，`count` 上限 63（`63 * 66 ≈ 4158 > 1200` → 實務上超過 **17 人**時需要拆包；v1 約定：`count` 上限 17，超出者本輪不轉發，文件在 README 標註「v1 實測建議 ≤ 17 人」）。
+- `STATE.seq` 不比 `lastSeq` 大 → **整包丟棄**，位置與 `lastSeq` 都不更新（避免亂序舊包覆蓋新位置）。
+- 快照頻率預設 20 Hz。單包上限 1200 bytes，所以 `count` 最多 **17**（`MAX_SNAPSHOT_PEERS`）；
+  17 人也塞不進一包時（暱稱很長），伺服器依序填記錄、放不下就中斷本包，並在下一包從沒發到的人繼續
+  （輪替轉發），保證每個人都會被轉發到。
 
-> 註：`63*66` 的估算含最壞暱稱；本協定 v1 明確限制 `count <= 17` 且 `nameLen <= 12` 時單包 ≤ 1200，安全。
+> 尺寸算一下：`13 + 17 × (51 + nameLen)`。`nameLen = 12` 時是 1084 bytes，安全；
+> `nameLen = 24`（暱稱上限）時是 1288 bytes，超標，這時就靠上面的輪替。
 
 ---
 
@@ -260,11 +267,13 @@ CONNECTED/STALE ──(按重連鍵 / BYE)──> HELLOING
 ## 5. 安全與健壯性
 
 - 所有長度前綴在讀取前都必須驗證 `off + len <= packetLen`，否則丟棄整包。
-- 伺服器不相信 `STATE` 的座標合理性：`|x|,|y| <= 100000`、`|z| <= 10000`、`heading` 正規化到 `[0,360)`，否則丟棄該包。
+- 伺服器不信任 `STATE` 的座標：`x`/`y`/`z`/`speed` 必須是有限數且 `|x|,|y| <= 100000`、`|z| <= 10000`，
+  否則**丟棄整包**。`heading` 不比對範圍，而是**正規化**到 `[0,360)`（`-90` → `270`、`450` → `90`）後照常轉發；
+  只有非有限數才丟包。
 - 密碼：`fnv1a32` 是**防手滑、不是防禦**。公開伺服器請用 WireGuard/VPN 或只在朋友間開放；README 要寫清楚。
-- 不做加密（v1）。要加密請走 VPN 通道。
+- 不做加密。要加密請走 VPN 通道。
 - 暱稱/聊天一律當作不可信文字：去除 `< > & " '` 與控制字元（防 UI 注入）。
-- 伺服器不寫入任何玩家資料到磁碟（v1 無持久化）。
+- 伺服器不寫入任何玩家資料到磁碟，重啟即清空。
 
 ---
 
@@ -273,10 +282,12 @@ CONNECTED/STALE ──(按重連鍵 / BYE)──> HELLOING
 `fnv1a32("hello")` = `0x4F9F2CAB`
 `fnv1a32("")` = `0x811C9DC5`
 
+以下兩組向量由 `server/lib/protocol.js` 的編碼器產生，可直接和 `selftest.js` 對拍。
+
 `HELLO`，name = `"abc"`，nonce=`0x11223344`，passwordHash=`0`，modelKey=`0x6B13B6B43F959856`，wantSync=`1`：
 
 ```
-47 36 43 50 01 01 00 00   (標頭: "G6CP", ver 1, type 1)
+47 36 43 50 02 01 00 00   (標頭: "G6CP", ver 2, type 1)
 44 33 22 11               (nonce)
 00 00 00 00               (passwordHash)
 03                        (nameLen)
@@ -286,25 +297,31 @@ CONNECTED/STALE ──(按重連鍵 / BYE)──> HELLOING
 ```
 長度 = 8 + 4 + 4 + 1 + 3 + 8 + 1 = **29 bytes**。
 
-`STATE`（seq=7, x=1.5, y=-2.25, z=30.0, heading=90.0, speed=0.0, flags=0x04, health=200）：
+`STATE`（seq=7, x=1.5, y=-2.25, z=30.0, heading=90.0, speed=0.0, flags=0x04, health=200,
+vehicleModelKey=`0`, weaponHash=`0` — 即步行、徒手）：
 
 ```
-47 36 43 50 01 04 00 00
-07 00 00 00
-00 00 C0 3F   (1.5)
-00 00 10 C0   (-2.25)
-00 00 F0 41   (30.0)
-00 00 B4 42   (90.0)
-00 00 00 00   (0.0)
-04
-C8
+47 36 43 50 02 04 00 00   (標頭: "G6CP", ver 2, type 4)
+07 00 00 00               (seq)
+00 00 C0 3F               (1.5)
+00 00 10 C0               (-2.25)
+00 00 F0 41               (30.0)
+00 00 B4 42               (90.0)
+00 00 00 00               (0.0)
+04                        (flags)
+C8                        (health)
+00 00 00 00 00 00 00 00   (vehicleModelKey = 0)
+00 00 00 00               (weaponHash = 0)
 ```
-長度 = **34 bytes**。
+長度 = **46 bytes**（v1 是 34，尾端少了那兩個 v2 欄位）。
 
 ---
 
-## 7. 版本演進規則\n\n> **v2（2026-12）**：`STATE` 34 → 46 bytes（新增 `vehicleModelKey`、`weaponHash`）；\n> `PEER` 47 → 51 bytes（新增 `weaponHash`）。`version` 由 `1` 升為 `2`，兩端必須同時更新。\n
+## 7. 版本演進規則
+
+> **v2（2026-12）**：`STATE` 34 → 46 bytes（新增 `vehicleModelKey`、`weaponHash`）；
+> `PEER` 47 → 51 bytes（新增 `weaponHash`）。`version` 由 `1` 升為 `2`，兩端必須同時更新。
 
 - 只加欄位到封包尾端 = 次版本（`version` 不變），舊端忽略尾端多餘位元組。
 - 改動既有欄位順序/語意 = 升 `version`，伺服器對舊版回 `REJECT(2)`。
-- v1 不支援協商，沒有 capabilities 位圖。
+- 目前不支援協商，也沒有 capabilities 位圖：版本不同就是連不上。
