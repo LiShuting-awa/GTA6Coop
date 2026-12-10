@@ -128,5 +128,5 @@
 - v1 建議 ≤ 17 人
 - 從遊戲內清單按 `Enter` 切換伺服器之流程，在測試機因合成輸入限制無法自動化驗證
 
-[1.1.0]: https://github.com/OWNER/GTA6Coop/releases/tag/v1.1.0
-[1.0.0]: https://github.com/OWNER/GTA6Coop/releases/tag/v1.0.0
+[1.1.0]: https://github.com/LiShuting-awa/GTA6Coop/releases/tag/v1.1.0
+[1.0.0]: https://github.com/LiShuting-awa/GTA6Coop/releases/tag/v1.0.0
