@@ -259,7 +259,7 @@ Verified on real hardware (RTX 4060 Ti, LARP v1.2.6-rc.1, game v1.0.2.1):
 - Remote stand-in spawning (0.94 m position error, heading conversion correct)
 - Peer cleanup on disconnect, reconnect state machine
 - F7 menu open and probe (player count, latency, dead servers shown as "no response"), arrow-key selection
-- Relay self-test 27/27, bit-exact protocol alignment 16/16, dashboard updating live
+- Relay self-test 27/27, bit-exact protocol alignment 18/18, dashboard updating live
 
 Not yet verified, and known limitations:
 

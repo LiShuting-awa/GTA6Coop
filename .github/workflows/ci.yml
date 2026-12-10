@@ -39,7 +39,7 @@ jobs:
         working-directory: server
         run: node test/selftest.js
 
-      - name: Protocol wire test (16 checks)
+      - name: Protocol wire test (18 checks)
         run: |
           set -e
           node server/index.js --bind 127.0.0.1 --port 24899 --max-players 8 --quiet &

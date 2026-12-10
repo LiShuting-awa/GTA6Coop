@@ -108,19 +108,19 @@
 
 `PEER` 記錄：
 
-| off(相對本筆) | 型別 | 欄位 |
-|---|---|---|
-| 0 | `u32` | `playerId` |
+| off(相對本筆) | 型別 | 欄位 | 說明 |
+|---|---|---|---|
+| 0 | `u32` | `playerId` | |
 | 4 | `u32` | `lastSeq` | 該玩家最後收到的 `STATE.seq` |
-| 8 | `f32` | `x` |
-| 12 | `f32` | `y` |
-| 16 | `f32` | `z` |
-| 20 | `f32` | `heading` |
-| 24 | `f32` | `speed` |
-| 28 | `u8` | `flags` |
-| 29 | `u8` | `health` |
-| 30 | `u8` | `nameLen` |
-| 31 | `char[nameLen]` | `name` |
+| 8 | `f32` | `x` | |
+| 12 | `f32` | `y` | |
+| 16 | `f32` | `z` | |
+| 20 | `f32` | `heading` | 0..360 度 |
+| 24 | `f32` | `speed` | 公尺/秒 |
+| 28 | `u8` | `flags` | 同 `STATE` 的 flags |
+| 29 | `u8` | `health` | 0..255 |
+| 30 | `u8` | `nameLen` | |
+| 31 | `char[nameLen]` | `name` | UTF-8 暱稱 |
 | +0 | `u64` | `modelKey` | 該玩家的 64-bit model key（可能為 0） |
 | +8 | `u64` | `vehicleModelKey` | 在車上時的載具 model key，否則 `0` |
 | +16 | `u32` | `weaponHash` | **v2**：手上武器 hash，徒手 `0` |

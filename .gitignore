@@ -46,3 +46,10 @@ desktop.ini
 # ---- Node ----------------------------------------------------------------
 node_modules/
 npm-debug.log*
+
+# AI 工具暫存（不進版控）
+.claude/
+.gemini/
+design/gemini/
+.cursor/
+

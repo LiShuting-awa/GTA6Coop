@@ -22,9 +22,52 @@
 - 已自動化驗證：路徑偵測、角色 CRUD、套用設定、備份、還原、伺服器探測、啟動與停止腳本
 - 尚未驗證：真實遊戲啟動流程，需要實際進一次遊戲
 
+### 修正 — 文件與實作對齊（v2 升版時欠的帳）
+
+`docs/PROTOCOL.md` 多處仍停在 v1，逐條改回與 `server/lib/protocol.js`、`plugin/src` 一致：
+
+- 標題與各處「v1」標籤 → **v2**；§6 的 `HELLO`／`STATE` 測試向量重寫為 v2 位元組
+  （標頭 version `02`、`STATE` 補上尾端 `vehicleModelKey` + `weaponHash` 共 46 bytes），
+  與 `selftest.js` 的斷言逐字相同
+- §2.5／§2.4 有三列被寫成單行（內含字面 `\n`），Markdown 表格整個爛掉 → 拆回正確的三列
+- §3「`seq` 不比 `lastSeq` 大就覆蓋但不更新 `lastSeq`」自相矛盾 → 改成實作的**整包丟棄**
+- §3 的 `count` 上限 63、`nameLen <= 12` 等數字在程式裡不存在 → 改為 `MAX_SNAPSHOT_PEERS = 17`
+  加輪替轉發，並寫明 17×24 bytes 暱稱（1288 bytes）會超 1200、靠輪替補上
+- §5「`heading` 超界就丟包」與實作相反 → 正規化到 `[0,360)` 後照常轉發，只有非有限數才丟
+- §3 客戶端狀態機少了 STALE 的 8 秒重握手；並註明 `WELCOME.sessionId` 目前只寫日誌、未用來判定換伺服器
+- `docs/SERVER_BROWSER.md` 與 `plugin/src/menu.h` 的「選單開著時擋鍵盤」→ 實際只擋手把，
+  鍵盤必須放過去否則插件自己收不到按鍵（`blockGameInput(2)`）
+- `docs/DASHBOARD_API.md`：`server.version` 1 → 2、`pluginVersion` 0.1.0 → 1.1.0，
+  補上契約漏寫的 `serverName`、`onFoot`、`inAir`
+- `server/README.md`：目錄結構補 `lib/dashboard.js`、`public/`、`package.json`；
+  「沒有 package.json」→「有 package.json 但無 dependencies」；啟動日誌範例 v2；
+  §7「`STATE` 沒有載具欄位、`vehicleModelKey` 一律送 0」是 v1 的舊話，改為 v2 的原樣轉發；
+  §8 十二條「契約歧義」中有六條已被本次修訂消除，剩下的重新整理為「實作取捨」
+- `deploy/README.md`：驗證用日誌與三處「v1」標題 → v2
+- `docs/NATIVE_MAP.md`：三十多處 `README.md` 引用其實指上游 ViceHook README（本倉庫沒有那個檔）
+  → 在 §0 前加引用慣例說明；6,820/6,829 的出處寫明是上游
+- `tools/verify-wire.js`：檢查標題「vehicleModelKey 為 0（v1 未使用）」→「（步行）」，
+  並補一條「weaponHash 為 0（徒手）」——v2 的兩個新欄位以前只驗了一個
+- **測試項數 16 → 18**：文件一直寫「16 項」，但 v2 加的「`STATE` 封包長度 = 46 bytes」那項從來沒被
+  計進去（實際 17），再加上面的 weaponHash 就是 18。README／CONTRIBUTING／CHANGELOG／CI 步驟名
+  全部改成實跑出來的數字：`verify-wire.js` 18 項、`selftest.js` 27 項，兩者全綠
+- `docs/NATIVE_MAP.md` §14 第 12 點的建議是錯的：它說「重生後用重送 `HELLO` 更新 modelKey」，
+  但伺服器的冪等分支直接回舊 `playerId` 並保留第一次的 model key，新值被無視（`server/index.js` 的
+  `existing` 判斷）。改成寫明真正可行的做法（`BYE` + `HELLO`，代價是換 `playerId`）與為何不該這樣做
+- `SECURITY.md`：支援版本補 1.1.x
+- 兩份 README 重寫：拿掉行銷語氣、合併重複段落、把「還沒實測的 v1.1 功能」從「已驗證」清單裡拆出來
+
+### 影響
+
+- **協定欄位、伺服器與插件的執行期行為都沒改**，裝起來照舊能用
+- 程式碼只動了測試與 CI 字串：`tools/verify-wire.js` 多一條斷言（18 項）、改一行標題；
+  `.github/workflows/ci.yml` 只改步驟名稱的字串，跑的指令完全沒變
+- `docs/PROTOCOL.md` 仍是兩端唯一契約；下次改協定時，契約、`protocol.js`、C++ 解碼器要一起改，
+  並且**不要再引用 PROTOCOL.md 的行號**（會漂移），改引 §N 小節編號
+
 ## [1.1.0] — 2026-12-10
 
-### 新增 — 同步能力（協議 v2）
+### 新增 — 同步能力（協定 v2）
 
 - **走路／跑步動畫同步**：遠端替身改用 `TASK_GO_TO_COORD_ANY_MEANS` 導航前進（會播走路/跑步動畫），
   只有距離 > 20 m 或靜止時才硬設座標；傳送前先 `CLEAR_PED_TASKS`。
@@ -35,17 +78,17 @@
   `SET_CURRENT_PED_WEAPON` 讓替身拿著同一把武器（純視覺，不做傷害同步）。
 - 三個功能都可用 `GTA6Coop.ini` 單獨關閉（`sync_anim` / `sync_vehicle` / `sync_weapon`）。
 
-### 變更 — 協議 v2（破壞性）
+### 變更 — 協定 v2（破壞性）
 
 - `STATE` 34 → **46 bytes**：新增 `vehicleModelKey`(u64)、`weaponHash`(u32)
 - `PEER` 47 → **51 bytes**：新增 `weaponHash`(u32)
 - `version` 由 `1` 升為 **`2`**；客戶端與伺服器必須同時更新，舊版回 `REJECT(2)`
-- 更新 `docs/PROTOCOL.md`、`server/test/selftest.js`（27 項）、`tools/verify-wire.js`（16 項）、
+- 更新 `docs/PROTOCOL.md`、`server/test/selftest.js`（27 項）、`tools/verify-wire.js`（18 項）、
   `tools/sim-players.js`、`tools/testrelay.js`
 
 ### 驗證
 
-- 伺服器自測 27/27、協定位元對齊 16/16（v2）
+- 伺服器自測 27/27、協定位元對齊 18/18（v2）
 - 插件以 MinGW 編譯通過（604 KB，x64 DLL）
 - **尚未在遊戲內實測**動畫/載具/武器的視覺效果（需要一次進世界測試）
 ## [1.0.0] — 2026-12-10
@@ -114,7 +157,7 @@
 ### 修正（開發期間實測發現）
 
 - **heading 單位**：`GET_ENTITY_HEADING` 在 v1.0.2.1 回傳的是**弧度**，先前當成角度會讓遠端玩家面向錯 57 倍
-  （以 `GET_ENTITY_FORWARD_VECTOR` 實測反推確認，協議統一用「度」）
+  （以 `GET_ENTITY_FORWARD_VECTOR` 實測反推確認，協定統一用「度」）
 - **64-bit model key**：SDK 標頭把 `GET_ENTITY_MODEL` 宣告成 32-bit `Hash`，改用原始 `nativeCall` 取滿 8 bytes
 - **UTF-8 暱稱截斷**：`Sanitize()` 會把最後一個中文字吃掉，改為安全的截斷邏輯
 - **HELLO 的 model key**：握手前先讀一次本地玩家，避免送出 `0`

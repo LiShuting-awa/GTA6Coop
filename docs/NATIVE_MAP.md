@@ -4,6 +4,10 @@
 
 **鐵則**：文件裡每一個 native 都必須能在 `natives.h` 的某一實際行找到，行號標在每一列。若需求在標頭裡不存在，本文件寫「**不存在**」，**不拿相似名稱頂替**。
 
+**引用慣例**：本文件寫的 `README.md` 一律指**上游 ViceHook 的 README**（<https://github.com/0x000null/vicehook>，
+未隨附在本倉庫，要查行號得去上游看），**不是** GTA6Coop 專案根目錄的 `README.md`。
+其餘 `natives.h` / `main.h` 指 `vendor/vicehook/SDK/inc/` 下的隨附檔案。
+
 ---
 
 ## 0. 來源、版本與統計（全部實測，不是印象）
@@ -141,7 +145,7 @@ Vector3 p = ENTITY::GET_ENTITY_COORDS(me, FALSE); // L990
 |---|---|---|---|---|---|
 | `ENTITY::GET_ENTITY_COORDS` | `0x6C660BB25792A0F9` | `Vector3 GET_ENTITY_COORDS(Entity p0, BOOL p1)` | **verified-medium** L990 | `Vector3 p = ENTITY::GET_ENTITY_COORDS(me, FALSE);` | p1 語意未標註；官方 console 範例就是 `GET_ENTITY_COORDS me false`（`README.md` L105）→ **照用 `FALSE`**。z 是 root 還是腳底未驗證（做一次往返測試，§14 第 11 點） |
 | `ENTITY::GET_ENTITY_HEADING` | `0x91D0AAF83DCF226A` | `float GET_ENTITY_HEADING(Entity p0)` | corroborated L994 | `float hRad = ENTITY::GET_ENTITY_HEADING(me);` | **單位是弧度**（`README.md` L193「Headings are radians」），但 `PROTOCOL.md` §2.4 要的是 0..360 度 → 插件負責換算。0 度方向／正負號未逐 native 驗證 |
-| `ENTITY::GET_ENTITY_SPEED` | `0x5ACC207E04945AEF` | `float GET_ENTITY_SPEED(Entity p0)` | corroborated L1020 | `float mps = ENTITY::GET_ENTITY_SPEED(me);` | 單位推測 m/s（`PROTOCOL.md` L91 這樣假設）；是純水平速度還是含垂直未驗證 |
+| `ENTITY::GET_ENTITY_SPEED` | `0x5ACC207E04945AEF` | `float GET_ENTITY_SPEED(Entity p0)` | corroborated L1020 | `float mps = ENTITY::GET_ENTITY_SPEED(me);` | 單位推測 m/s（`PROTOCOL.md` §2.4 這樣假設）；是純水平速度還是含垂直未驗證 |
 | `ENTITY::GET_ENTITY_HEALTH` | `0x158C3F087DC97878` | `int GET_ENTITY_HEALTH(Entity p0)` | **verified-high** L996 | `int hp = ENTITY::GET_ENTITY_HEALTH(me);` | 上限**不要假設 200**（本作有 6 個 vital，見 `VI_GET_PED_VITAL`）→ 用 `GET_ENTITY_MAX_HEALTH` 正規化 |
 | `ENTITY::GET_ENTITY_MAX_HEALTH` | `0x92E8F3C3EA28A89F` | `int GET_ENTITY_MAX_HEALTH(Entity p0, BOOL p1)` | **verified-high** L1004 | `int maxHp = ENTITY::GET_ENTITY_MAX_HEALTH(me, FALSE);` | p1 語意未標註（是否含護甲？）；v1 就用 `FALSE`，並在 log 印出實測值 |
 | `ENTITY::DOES_ENTITY_EXIST` | `0xD1F0E9882BD42914` | `BOOL DOES_ENTITY_EXIST(Entity p0)` | corroborated L966 | `if (!ENTITY::DOES_ENTITY_EXIST(ped)) { /* 重新生成 */ }` | **每幀必用的防護**；corroborated，但這是絕大多數插件的基本動作，風險低 |
@@ -431,7 +435,7 @@ void TickPeer(Peer& p, float dt) {
 **為什麼 v1 關閉**：
 1. 這 5 個全部只有 `corroborated`，且 4 個的參數數量與 GTA V 對不上 → 語意不明。
 2. `spawnVehicle`（`main.h` L76）本體可用（`README.md` L88 實測過），但**位置同步**要處理座位、車門、載具生成失敗、玩家上下車時機，v1 沒必要。
-3. 協議已預留 `vehicleModelKey` 欄位（`PROTOCOL.md` L121）→ 先送 0，欄位不會浪費。
+3. 協定已在 `PROTOCOL.md` §2.4（`STATE`）與 §2.5（`PEER`）定義 `vehicleModelKey` 欄位 → 步行時送 `0`，欄位不會浪費。
 
 ---
 
@@ -627,7 +631,7 @@ ENTITY::SET_ENTITY_VISIBLE(p.ped, FALSE);                   // natives.h L1194
 
 ## 14. §L 實作雷區（會實際咬人的 15 件事）
 
-1. **單位不一致（最容易中）**：`README.md` L193 說 heading 是**弧度**；`PROTOCOL.md` §2.4/§2.5 的 `heading` 欄位是 **0..360 度**（L90、L114），伺服器還會把它正規化到 `[0,360)`（L231）。轉換在插件做，別把弧度直接塞進封包。
+1. **單位不一致（最容易中）**：`README.md` L193 說 heading 是**弧度**；`PROTOCOL.md` §2.4/§2.5 的 `heading` 欄位是 **0..360 度**，伺服器還會把它正規化到 `[0,360)`（§5）。轉換在插件做，別把弧度直接塞進封包。
 2. **32-bit Hash 截斷**：`GET_ENTITY_MODEL` 的包裝回傳 `Hash`，只拿得到低 32 位；`Hash`→`uint64_t` 還會靜默轉型。v1 一律用 §5.3 的 raw 版。
 3. **`Any` = 未知**：`README.md` L201 白紙黑字。看到 `Any` 一律當「可能是指標、也可能不是」，不要自己編。
 4. **`Entity` 是 16 bytes**：不要當 int/handle 存，不要用 `== 0` 判斷（用 `valid()`），也不要用 `uint64_t` 變數存（會只存一半）。
@@ -635,10 +639,13 @@ ENTITY::SET_ENTITY_VISIBLE(p.ped, FALSE);                   // natives.h L1194
 6. **只能在 script fiber**：`WAIT`（main.h L21–L22）、native（L27–L28）、`spawnPed`（L72–L73）都一樣。**keyboard handler 不是 fiber**、`DllMain` 也不是。
 7. **`spawnPed` 會卡好幾幀、約 200 ms**：不要每幀嘗試；用 §7 的狀態機＋2 秒冷卻。生成期間你的 tick 不會跑。
 8. **`spawnPed` 失敗只給你 `FALSE`**：原因在 `ViceHook.log`；常見原因是 model key 錯（32-bit）或 build 不符。
-9. **9 個 id 可能綁不上**：6,820/6,829（`README.md` L189–L190）→ 呼叫前用 `nativeExists` 檢查、失敗要降級而不是照樣跑。
+9. **9 個 id 可能綁不上**：6,820/6,829（上游 ViceHook README L189–L190）→ 呼叫前用 `nativeExists` 檢查、失敗要降級而不是照樣跑。
 10. **遊戲每一幀會把狀態設回去**：官方菜單都要「Toggles are re-applied while on」（`README.md` L86）→ `SET_ENTITY_INVINCIBLE`、`SET_BLOCKING_OF_NON_TEMPORARY_EVENTS` 這類狀態請**每幀重套**。
 11. **座標基準點要往返測試**：`GET_ENTITY_COORDS` 讀到的 z 與 `spawnPed`/`SET_ENTITY_COORDS` 的 z 是否同一個 origin（腳底 vs 身體中心）**沒有文件保證**。第一次上機做：A 讀座標 → B 用同一組座標生成 → B 再讀回 → 比對三者。不一致就代表要補偏移。
-12. **死亡重生會換 ped**：玩家死後 `PLAYER_PED_ID()` 會換一個新的；你快取的 `Ped me` 會過期。每幀重新取並用 `DOES_ENTITY_EXIST` 驗證。另外 `HELLO` 只送一次 model key（`PROTOCOL.md` L54）——重生後模型可能變了，但協議允許同來源位址重送 `HELLO` 並拿回同一個 `playerId`（L202 冪等）→ 可以用這招更新 modelKey。
+12. **死亡重生會換 ped**：玩家死後 `PLAYER_PED_ID()` 會換一個新的；你快取的 `Ped me` 會過期。每幀重新取並用 `DOES_ENTITY_EXIST` 驗證。另外 `HELLO` 只送一次 model key（`PROTOCOL.md` §2.1）——重生後模型可能變了，但**重送 `HELLO` 救不了**：
+  §3 的冪等路徑遇到同一來源位址會直接回舊 `playerId`，伺服器保留第一次的暱稱與 model key，新值被無視
+  （`server/index.js` 的 `existing` 分支）。真要更新模型得先 `BYE` 再 `HELLO`，代價是拿到一個**新的**
+  `playerId`，其他玩家會看到你「離開又加入」、替身重新生成。所以除非模型真的變了，重生後別主動重連。
 13. **遠端 ped 的 AI 會跟你打架**：不關事件阻擋，它會自己走開、逃離槍聲、被車撞。`SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(TRUE)` + `SET_ENTITY_INVINCIBLE(TRUE)` 每幀重套是基本盤。
 14. **所有 tick 在同一個 game script thread**：`README.md` L241–L243 說明插件 script 都在同一個 thread 上跑（entity 旗標是「設定它的 script thread 擁有」）。這是好事（一致），但代表你**不要在別的 thread 呼叫 native**。
 15. **native 呼叫有防護但會回 0**：`README.md` L247「a fault is caught, logged once per native, and returns zeros」→ 呼叫錯的 native 不一定會炸，而是「安靜地回 0」。所以**每個回傳值都要檢查**，不然你會拿著 0 座標繼續跑。
