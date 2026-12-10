@@ -24,19 +24,23 @@
 
 namespace ui {
 
-// ---- 配色（沿用遊戲內面板的深藍黑 + 青色強調）------------------------------
-static const uint32_t kDim      = 0x05090FD0u;  // 背景遮罩
-static const uint32_t kPanel    = 0x0B1016F2u;
-static const uint32_t kPanel2   = 0x101A24F2u;
-static const uint32_t kAccent   = 0x4DC8FFFFu;
-static const uint32_t kText     = 0xFFFFFFFFu;
-static const uint32_t kDimText  = 0xA6B4C4FFu;
-static const uint32_t kGood     = 0x6BE08AFFu;
-static const uint32_t kWarn     = 0xFFC94DFFu;
-static const uint32_t kBad      = 0xFF5A5AFFu;
-static const uint32_t kSel      = 0x18406BFFu;
-static const uint32_t kSelBar   = 0x4DC8FFFFu;
-static const uint32_t kLine     = 0x22303EFFu;
+// ---- 配色 ----------------------------------------------------------------
+// 刻意壓低飽和度：近黑面板 + 灰階層次 + 單一暖琥珀強調色。
+// 遊戲內的字與方塊都沒有反鋸齒修飾，顏色越收斂，看起來越像手畫的 HUD。
+static const uint32_t kDim      = 0x05070BD8u;  // 背景遮罩
+static const uint32_t kPanel    = 0x0A0D12F5u;  // 面板底
+static const uint32_t kPanel2   = 0x0F131AF5u;  // 表頭底
+static const uint32_t kAccent   = 0xE0B45CFFu;  // 琥珀：選取 / 進行中
+static const uint32_t kText     = 0xE8EDF2FFu;
+static const uint32_t kDimText  = 0x9AA7B4FFu;
+static const uint32_t kFaint    = 0x66707BFFu;  // 更弱的說明文字
+static const uint32_t kGood     = 0x7FD8A0FFu;  // 已連線（去飽和綠）
+static const uint32_t kWarn     = 0xE8C06AFFu;
+static const uint32_t kBad      = 0xE4736AFFu;
+static const uint32_t kSel      = 0x1A2129FFu;  // 選取列底
+static const uint32_t kSelBar   = 0xE0B45CFFu;  // 選取列左緣
+static const uint32_t kLine     = 0x2A313AFFu;  // 主要分割線
+static const uint32_t kHair     = 0xFFFFFF12u;  // 列與列之間的細線
 
 struct ConnInfo {
     bool        connected = false;
@@ -153,6 +157,8 @@ public:
     }
 
     // ------------------------------------------------------------------ 繪製
+    // 版面刻意做「工程儀表」：表頭 + 三欄（名稱 / 位址 / 狀態），列與列之間只有
+    // 一條細線，選取列是淡底 + 1.5px 琥珀左緣。沒有漸層、沒有光暈、沒有裝飾亮條。
     void Draw(sl::ServerList& list, const ConnInfo& info) {
         if (!open) return;
         if (!vh::g_api.drawRect || !vh::g_api.drawText) return;
@@ -164,127 +170,157 @@ public:
             vh::g_api.drawText(s, x, y, size, c, align);
         };
 
-
-        // 背景遮罩
         rect(0.0f, 0.0f, 1.0f, 1.0f, kDim);
 
-        const float x0 = 0.215f, y0 = 0.115f, w = 0.57f, h = 0.77f;
+        const float x0 = 0.215f, y0 = 0.105f, w = 0.57f, h = 0.79f;
+        const float pad = 0.022f;
+        const float right = x0 + w - pad;
+
         rect(x0, y0, w, h, kPanel);
-        rect(x0, y0, 0.0035f, h, kAccent);
-        rect(x0 + 0.0035f, y0, w - 0.0035f, 0.0018f, kLine);
 
         char buf[512];
-        // 標題
-        text("GTA6Coop", x0 + 0.022f, y0 + 0.020f, 0.030f, kAccent, 0);
-        text("伺服器列表", x0 + 0.145f, y0 + 0.023f, 0.026f, kText, 0);
-        if (list.lastProbeAllAt > 0) {
+
+        // ---- 表頭 ----
+        rect(x0, y0, w, 0.040f, kPanel2);
+        rect(x0, y0 + 0.040f, w, 0.0012f, kLine);
+        text("伺服器", x0 + pad, y0 + 0.010f, 0.0215f, kText, 0);
+        if (info.connected) {
+            const char* st = (info.stateText && info.stateText[0]) ? info.stateText : "已連線";
+            text(st, right, y0 + 0.0135f, 0.0150f, kGood, 2);
+        } else {
+            text("未連線", right, y0 + 0.0135f, 0.0150f, kFaint, 2);
+        }
+
+        // ---- 連線列 ----
+        float y = y0 + 0.050f;
+        if (info.connected) {
+            snprintf(buf, sizeof(buf), "%s:%d", info.connectedHost, info.connectedPort);
+            text(buf, x0 + pad, y, 0.0140f, kDimText, 0);
+            if (info.pingMs >= 0) {
+                snprintf(buf, sizeof(buf), "%d ms · %d 人", info.pingMs, info.peers + 1);
+            } else {
+                snprintf(buf, sizeof(buf), "%d 人", info.peers + 1);
+            }
+            text(buf, right, y, 0.0140f, kDimText, 2);
+        } else {
+            text("從下面的清單選一台，或按 A 直接輸入位址", x0 + pad, y, 0.0140f, kFaint, 0);
+        }
+
+        // ---- 探測狀態 ----
+        int total = (int)list.entries.size();
+        int probed = CountProbed(list);
+        y += 0.021f;
+        snprintf(buf, sizeof(buf), "%d 台 · 已探測 %d", total, probed);
+        text(buf, x0 + pad, y, 0.0130f, kFaint, 0);
+        if (list.AnyProbing()) {
+            text("探測中", right, y, 0.0130f, kAccent, 2);
+        } else if (list.lastProbeAllAt > 0) {
             int ago = (int)((sl::NowMs() - list.lastProbeAllAt) / 1000.0);
             if (ago < 0) ago = 0;
-            snprintf(buf, sizeof(buf), "%d 台 · 已探測 %d · %d 秒前",
-                     (int)list.entries.size(), CountProbed(list), ago);
-        } else {
-            snprintf(buf, sizeof(buf), "%d 台 · 尚未探測", (int)list.entries.size());
-        }
-        text(buf, x0 + w - 0.024f, y0 + 0.026f, 0.016f, kDimText, 2);
-
-        // 目前連線狀態
-        snprintf(buf, sizeof(buf), "目前：%s  %s%s",
-                 info.connected ? "已連線" : "未連線",
-                 info.serverText ? info.serverText : "-",
-                 info.connected && info.pingMs >= 0 ? "" : "");
-        text(buf, x0 + 0.022f, y0 + 0.060f, 0.017f,
-             info.connected ? kGood : kDimText, 0);
-        if (info.connected && info.pingMs >= 0) {
-            snprintf(buf, sizeof(buf), "%d ms  ·  %d 人", info.pingMs, info.peers + 1);
-            text(buf, x0 + w - 0.024f, y0 + 0.060f, 0.016f, kDimText, 2);
+            snprintf(buf, sizeof(buf), "%d 秒前", ago);
+            text(buf, right, y, 0.0130f, kFaint, 2);
         }
 
-        // 選取項目的詳細資訊（伺服器自報名稱 / 運行時間）
-        if (sel >= 0 && sel < (int)list.entries.size()) {
-            const auto& se = list.entries[(size_t)sel];
-            std::string detail;
-            if (!se.serverName.empty()) detail = "選取：" + se.serverName;
-            else detail = "選取：" + (se.name.empty() ? se.host : se.name);
-            if (se.uptimeSec >= 0) {
-                char up[48];
-                snprintf(up, sizeof(up), "  ·  已運行 %d 分 %d 秒", se.uptimeSec / 60,
-                         se.uptimeSec % 60);
-                detail += up;
-            }
-            if (se.state == sl::Entry::State::Failed && !se.failReason.empty()) {
-                detail += "  ·  " + se.failReason;
-            }
-            text(detail.c_str(), x0 + 0.022f, y0 + 0.080f, 0.0145f, kDimText, 0);
-        }
-
-        // 分隔線
-        rect(x0 + 0.018f, y0 + 0.098f, w - 0.036f, 0.0012f, kLine);
-
-        // 列表
-        const int   visible = 11;
-        const float rowH = 0.0425f;
+        // ---- 欄位表頭 ----
+        const float colName = x0 + 0.030f;
+        const float colAddr = x0 + 0.255f;
+        const float colState = right - 0.002f;
         const float listTop = y0 + 0.108f;
-        int n = (int)list.entries.size();
+        y = listTop - 0.016f;
+        text("名稱", colName, y, 0.0115f, kFaint, 0);
+        text("位址", colAddr, y, 0.0115f, kFaint, 0);
+        text("狀態", colState, y, 0.0115f, kFaint, 2);
+        rect(x0 + pad, listTop - 0.006f, w - pad * 2.0f, 0.0010f, kLine);
+
+        // ---- 清單 ----
+        const int   visible = 12;
+        const float rowH = 0.038f;
+        int n = total;
         ClampSelection((size_t)n, visible);
 
         if (n == 0) {
-            text("清單是空的 —— 按 A 手動輸入位址，或編輯 mods\\GTA6Coop.servers",
-                 x0 + 0.022f, listTop + 0.05f, 0.018f, kWarn, 0);
+            text("清單是空的", x0 + pad, listTop + 0.060f, 0.0175f, kText, 0);
+            text("按 A 手動輸入位址，或編輯 mods\\GTA6Coop.servers 後按 R 重新載入",
+                 x0 + pad, listTop + 0.086f, 0.0140f, kDimText, 0);
         }
 
         for (int i = 0; i < visible; i++) {
             int idx = scroll + i;
             if (idx >= n) break;
             const auto& e = list.entries[(size_t)idx];
-            float ry = listTop + i * rowH;
+            float ry = listTop + (float)i * rowH;
             bool isSel = (idx == sel);
 
             if (isSel) {
-                rect(x0 + 0.016f, ry - 0.0035f, w - 0.032f, rowH - 0.002f, kSel);
-                rect(x0 + 0.016f, ry - 0.0035f, 0.003f, rowH - 0.002f, kSelBar);
+                rect(x0 + 0.014f, ry - 0.002f, w - 0.028f, rowH - 0.003f, kSel);
+                rect(x0 + 0.014f, ry - 0.002f, 0.0018f, rowH - 0.003f, kSelBar);
+            }
+            // 列尾細線（最後一列不畫）
+            if (i < visible - 1 && idx + 1 < n) {
+                rect(x0 + pad, ry + rowH - 0.0065f, w - pad * 2.0f, 0.0008f, kHair);
             }
 
-            // 名稱（已連線的伺服器前面加綠點）
             bool isConnected = (e.port == info.connectedPort && e.host == info.connectedHost);
             std::string nm = e.name.empty() ? (e.host + ":" + std::to_string(e.port)) : e.name;
-            if (nm.size() > 26) nm = nm.substr(0, 25) + "…";
+            if (nm.size() > 22) nm = nm.substr(0, 21) + "…";
+
+            float ty = ry + 0.008f;
+            // 已連線：名稱前放一個實心小方塊，不用 emoji、不用彩色圓點
             if (isConnected) {
-                text("●", x0 + 0.021f, ry + 0.004f, 0.013f, kGood, 0);
+                rect(colName - 0.012f, ty + 0.0052f, 0.0045f, 0.0045f, kGood);
             }
-            text(nm.c_str(), x0 + 0.033f, ry + 0.004f, 0.019f,
-                 isConnected ? kGood : (isSel ? kText : 0xC8D6E4FFu), 0);
+            text(nm.c_str(), colName, ty, 0.0165f,
+                 isConnected ? kText : (isSel ? kText : kDimText), 0);
 
-            // 位址
-            snprintf(buf, sizeof(buf), "%s:%d", e.host.c_str(), e.port);
-            text(buf, x0 + 0.245f, ry + 0.006f, 0.015f, kDimText, 0);
+            std::string addr = e.host + ":" + std::to_string(e.port);
+            if (addr.size() > 24) addr = addr.substr(0, 23) + "…";
+            text(addr.c_str(), colAddr, ty + 0.001f, 0.0130f, kFaint, 0);
 
-            // 狀態（右對齊）
             uint32_t sc = kDimText;
             std::string st = StatusText(e, sc);
-            text(st.c_str(), x0 + w - 0.026f, ry + 0.005f, 0.016f, sc, 2);
+            text(st.c_str(), colState, ty + 0.0005f, 0.0145f, isSel ? sc : sc, 2);
         }
 
-        // 捲軸提示
+        // ---- 捲軸（細，貼右緣）----
         if (n > visible) {
+            float trackTop = listTop;
+            float trackH = rowH * (float)visible - 0.010f;
+            rect(x0 + w - 0.0075f, trackTop, 0.0018f, trackH, kHair);
+            float thumbH = trackH * (float)visible / (float)n;
+            if (thumbH < 0.012f) thumbH = 0.012f;
+            float maxScroll = (float)(n - visible);
+            float p = maxScroll > 0.0f ? (float)scroll / maxScroll : 0.0f;
+            rect(x0 + w - 0.0075f, trackTop + (trackH - thumbH) * p, 0.0018f, thumbH, kDimText);
             snprintf(buf, sizeof(buf), "%d–%d / %d", scroll + 1,
                      (scroll + visible > n ? n : scroll + visible), n);
-            text(buf, x0 + w - 0.026f, y0 + h - 0.080f, 0.014f, kDimText, 2);
+            text(buf, right, y0 + h - 0.062f, 0.0125f, kFaint, 2);
         }
 
-        // 底部提示
-        const float hintY = y0 + h - 0.046f;
-        rect(x0 + 0.018f, hintY - 0.010f, w - 0.036f, 0.0012f, kLine);
-        if (list.AnyProbing()) {
-            text("探測中…", x0 + 0.022f, hintY + 0.004f, 0.016f, kAccent, 0);
-        } else {
-            text("↑↓/W S 選擇 · Enter 或 F 連線 · R 重探 · A 輸入位址 · H 說明 · Esc 關閉",
-                 x0 + 0.022f, hintY + 0.004f, 0.016f, kDimText, 0);
+        // ---- 選取項目的補充資訊（只放需要知道的）----
+        if (sel >= 0 && sel < n) {
+            const auto& se = list.entries[(size_t)sel];
+            std::string d;
+            if (se.state == sl::Entry::State::Failed && !se.failReason.empty()) {
+                d = se.failReason;
+            } else if (se.uptimeSec >= 0) {
+                char up[64];
+                snprintf(up, sizeof(up), "已運行 %d 分 %d 秒", se.uptimeSec / 60, se.uptimeSec % 60);
+                d = up;
+            }
+            if (!d.empty()) {
+                text(d.c_str(), x0 + pad, y0 + h - 0.062f, 0.0125f, kDimText, 0);
+            }
         }
+
+        // ---- 底部提示 ----
+        const float hintY = y0 + h - 0.030f;
+        rect(x0 + pad, hintY - 0.009f, w - pad * 2.0f, 0.0010f, kLine);
+        text("↑↓ 選擇　Enter 連線　R 重探　Esc 關閉", x0 + pad, hintY, 0.0130f, kDimText, 0);
+        text("A 位址　H 說明", right, hintY, 0.0130f, kFaint, 2);
 
         if (help) DrawHelp(rect, text);
         if (inputMode != InputMode::None) DrawInput(rect, text);
     }
-
 private:
     static int CountProbed(sl::ServerList& list) {
         int c = 0;

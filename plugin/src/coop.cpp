@@ -63,14 +63,16 @@ static const uint64_t kRejectRetryMs   = 8000;
 static const uint64_t kSpawnRetryMs    = 3000;
 
 // 顯示
-static const uint32_t kColPanel   = 0x0B1016C8u;  // 深藍黑, alpha 0xC8
-static const uint32_t kColPanelHi = 0x101820E8u;
-static const uint32_t kColText    = 0xFFFFFFFFu;
-static const uint32_t kColDim     = 0xB0B8C0FFu;
-static const uint32_t kColGood    = 0x6BE08AFFu;
-static const uint32_t kColWarn    = 0xFFC94DFFu;
-static const uint32_t kColBad     = 0xFF5A5AFFu;
-static const uint32_t kColAccent  = 0x4DC8FFFFu;
+// HUD 配色：跟選單同一套（近黑 + 灰階 + 琥珀）。遊戲內沒有反鋸齒，飽和度越低越耐看。
+static const uint32_t kColPanel   = 0x0A0D12D8u;
+static const uint32_t kColPanelHi = 0x0F131AD8u;
+static const uint32_t kColText    = 0xE8EDF2FFu;
+static const uint32_t kColDim     = 0x9AA7B4FFu;
+static const uint32_t kColGood    = 0x7FD8A0FFu;
+static const uint32_t kColWarn    = 0xE8C06AFFu;
+static const uint32_t kColBad     = 0xE4736AFFu;
+static const uint32_t kColAccent  = 0xE0B45CFFu;
+static const uint32_t kColHair    = 0xFFFFFF12u;
 
 // ===========================================================================
 // 全域狀態
@@ -902,54 +904,83 @@ static void DrawHud() {
     if (!vh::g_api.drawRect || !vh::g_api.drawText) return;
 
     const float s = (float)g_cfg.hudScale / 100.0f;
-    const float tx = 0.014f, ty = 0.020f;
-    const float lh = 0.0225f * s;
-    const float fs = 0.0175f * s;
-
-    int lines = 2 + (int)g_peers.size();
-    if (lines > 10) lines = 10;
-    float panelH = lh * (float)lines + 0.012f;
-    vh::g_api.drawRect(tx - 0.006f, ty - 0.008f, 0.375f * s, panelH, kColPanel);
-    vh::g_api.drawRect(tx - 0.006f, ty - 0.008f, 0.003f * s, panelH, kColAccent);
-
-    char buf[256];
-    float y = ty;
-
-    snprintf(buf, sizeof(buf), "GTA6Coop %s   [%s]", GTA6COOP_VERSION, LinkText());
-    vh::g_api.drawText(buf, tx, y, fs, kColText, 0);
-    y += lh;
-
-    if (g_link == LINK_CONNECTED || g_link == LINK_STALE) {
-        const char* sname = CurrentServerName();
-        const char* label = sname ? sname : g_cfg.host.c_str();
-        if (g_pingMs >= 0) {
-            snprintf(buf, sizeof(buf), "%s · %s:%d   玩家 %d   延遲 %d ms", label,
-                     g_cfg.host.c_str(), g_cfg.port, (int)g_peers.size() + 1, g_pingMs);
-        } else {
-            snprintf(buf, sizeof(buf), "%s · %s:%d   玩家 %d", label, g_cfg.host.c_str(),
-                     g_cfg.port, (int)g_peers.size() + 1);
-        }
-    } else if (g_link == LINK_REJECTED) {
-        snprintf(buf, sizeof(buf), "%s", g_lastReject.c_str());
-    } else {
-        snprintf(buf, sizeof(buf), "%s:%d   重試中…", g_cfg.host.c_str(), g_cfg.port);
-    }
-    vh::g_api.drawText(buf, tx, y, fs * 0.92f, LinkColor(), 0);
-    y += lh;
+    const float x = 0.014f, y = 0.020f;
+    const float lh = 0.0205f * s;
+    const float fs = 0.0158f * s;
+    const float fsMeta = 0.0132f * s;
+    const float panelW = 0.262f * s;
+    const float padX = 0.008f;
 
     int shown = 0;
     for (auto& p : g_peers) {
-        if (shown >= 8) break;
+        (void)p;
+        if (++shown >= 8) break;
+    }
+    const int lines = 2 + shown;
+    const float panelH = lh * (float)lines + 0.018f * s;
+    const float px = x - 0.008f * s, py = y - 0.010f * s;
+
+    vh::g_api.drawRect(px, py, panelW, panelH, kColPanel);
+    vh::g_api.drawRect(px, py, 0.0015f, panelH, kColAccent);
+
+    const float right = x + panelW - padX;
+    char buf[256];
+    float yy = y;
+
+    // 第一行：連線狀態（左）＋ 延遲（右）。版本號不放在 HUD，那是給人看的，不是給玩家看的。
+    const char* state = LinkText();
+    vh::g_api.drawText(state, x, yy, fs, LinkColor(), 0);
+    if (g_pingMs >= 0 && (g_link == LINK_CONNECTED || g_link == LINK_STALE)) {
+        snprintf(buf, sizeof(buf), "%d ms", g_pingMs);
+        vh::g_api.drawText(buf, right, yy, fsMeta, kColDim, 2);
+    }
+    yy += lh;
+
+    // 第二行：伺服器名（左）＋ 人數（右）
+    if (g_link == LINK_CONNECTED || g_link == LINK_STALE) {
+        const char* sname = CurrentServerName();
+        const char* label = sname ? sname : g_cfg.host.c_str();
+        std::string line2 = label;
+        if (line2.size() > 16) line2 = line2.substr(0, 15) + "…";
+        vh::g_api.drawText(line2.c_str(), x, yy, fsMeta, kColDim, 0);
+        snprintf(buf, sizeof(buf), "%d 人", (int)g_peers.size() + 1);
+        vh::g_api.drawText(buf, right, yy, fsMeta, kColDim, 2);
+    } else if (g_link == LINK_REJECTED) {
+        std::string r = g_lastReject;
+        if (r.size() > 20) r = r.substr(0, 19) + "…";
+        vh::g_api.drawText(r.c_str(), x, yy, fsMeta, kColBad, 0);
+    } else {
+        snprintf(buf, sizeof(buf), "%s:%d", g_cfg.host.c_str(), g_cfg.port);
+        vh::g_api.drawText(buf, x, yy, fsMeta, kColDim, 0);
+    }
+    yy += lh;
+
+    // 表頭細線
+    vh::g_api.drawRect(x, yy - 0.004f, panelW - padX * 2.0f, 0.0008f, kColHair);
+
+    // 玩家列：名字（左）｜旗標（固定欄）｜距離（右對齊）
+    const float colFlag = x + 0.132f * s;
+    float ry = yy + 0.002f;
+    for (auto& p : g_peers) {
+        if (ry > py + panelH - lh * 0.6f) break;
         float d = Dist(g_localPos, p.target);
-        snprintf(buf, sizeof(buf), "#%-2u %-16s %5.0f m%s", p.id,
-                 p.name.empty() ? "玩家" : p.name.c_str(), d,
-                 p.dead ? "  [死亡]" : ((p.flags & proto::F_IN_VEHICLE) ? "  [車]" : ""));
-        vh::g_api.drawText(buf, tx, y, fs * 0.9f, p.hasPed ? kColDim : kColWarn, 0);
-        y += lh;
-        shown++;
+        std::string nm = p.name.empty() ? "玩家" : p.name;
+        if (nm.size() > 12) nm = nm.substr(0, 11) + "…";
+        vh::g_api.drawText(nm.c_str(), x, ry, fs * 0.94f, p.hasPed ? kColText : kColWarn, 0);
+
+        if (p.dead) {
+            vh::g_api.drawText("亡", colFlag, ry, fsMeta, kColBad, 0);
+        } else if ((p.flags & proto::F_IN_VEHICLE) != 0) {
+            vh::g_api.drawText("車", colFlag, ry, fsMeta, kColDim, 0);
+        }
+
+        snprintf(buf, sizeof(buf), "%4.0f m", d);
+        vh::g_api.drawText(buf, right, ry, fsMeta, kColDim, 2);
+
+        vh::g_api.drawRect(x, ry + lh - 0.006f, panelW - padX * 2.0f, 0.0008f, kColHair);
+        ry += lh;
     }
 }
-
 static void DrawNametags() {
     if (!g_cfg.nametags || !g_nametags || !g_feat.screenProjection) return;
     if (!vh::g_api.drawText) return;
