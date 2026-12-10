@@ -14,7 +14,7 @@
 /* ========================= 常數（契約 §1、§2、§5） ========================= */
 
 const MAGIC = 0x50433647; // "G6CP" 的 little-endian u32 讀法
-const VERSION = 1;
+const VERSION = 2;
 
 const HEADER_SIZE = 8;
 const MAX_PACKET_BYTES = 1200; // §0：單包上限，避免 IP 分片
@@ -24,14 +24,14 @@ const MAX_SNAPSHOT_PEERS = 17; // §3：v1 約定 count 上限 17
 const MAX_ABS_XY = 100000; // §5：|x|,|y| 上限
 const MAX_ABS_Z = 10000; // §5：|z| 上限
 
-const STATE_PACKET_BYTES = 34; // §2.4
+const STATE_PACKET_BYTES = 46; // v2 §2.4：34 + vehicleModelKey(8) + weaponHash(4)
 const WELCOME_PACKET_BYTES = 28; // §2.2（8 + 20）
 const REJECT_HEADER_BYTES = 10; // §2.3（8 + reason + msgLen）
 const BYE_PACKET_BYTES = 12; // §2.6（8 + u32）
 const PING_PACKET_BYTES = 20; // §2.7（8 + token + clientTimeMs）
 const PONG_PACKET_BYTES = 28; // §2.7（8 + token + clientTimeMs + serverTimeMs）
 const SNAPSHOT_HEADER_BYTES = 13; // §2.5（8 + serverTick + count）
-const PEER_FIXED_BYTES = 47; // PEER：playerId(4)+lastSeq(4)+5*f32(20)+flags(1)+health(1)+nameLen(1)+modelKey(8)+vehicleModelKey(8)
+const PEER_FIXED_BYTES = 51; // v2 PEER：playerId(4)+lastSeq(4)+5*f32(20)+flags(1)+health(1)+nameLen(1)+modelKey(8)+vehicleModelKey(8)+weaponHash(4)
 
 const TYPE = Object.freeze({
   HELLO: 0x01,
@@ -284,7 +284,7 @@ function normalizeHeading(degrees) {
  */
 function normalizeStatePacket(state) {
   if (!state || typeof state !== 'object') return null;
-  const { seq, x, y, z, heading, speed, flags, health } = state;
+  const { seq, x, y, z, heading, speed, flags, health, vehicleModelKey, weaponHash } = state;
   if (!Number.isInteger(seq) || seq < 0 || seq > 0xffffffff) return null;
   for (const value of [x, y, z, speed]) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
@@ -301,6 +301,14 @@ function normalizeStatePacket(state) {
     speed,
     flags: flags & 0xff,
     health: health & 0xff,
+    // v2：載具 model key（u64）與武器 hash（u32）；缺欄位視為 0
+    vehicleModelKey:
+      typeof vehicleModelKey === 'bigint' && vehicleModelKey >= 0n
+        ? vehicleModelKey
+        : typeof vehicleModelKey === 'number' && Number.isFinite(vehicleModelKey) && vehicleModelKey >= 0
+          ? BigInt(Math.trunc(vehicleModelKey))
+          : 0n,
+    weaponHash: Number.isInteger(weaponHash) && weaponHash >= 0 ? weaponHash >>> 0 : 0,
   };
 }
 
@@ -436,6 +444,12 @@ function encodeState(options) {
   buf.writeFloatLE(assertF32(opts.speed, 'STATE.speed'), 28);
   buf.writeUInt8(assertU8(opts.flags == null ? 0 : opts.flags, 'STATE.flags'), 32);
   buf.writeUInt8(assertU8(opts.health == null ? 0 : opts.health, 'STATE.health'), 33);
+  // v2：載具 model key（步行時 0）與手上武器 hash（徒手 0）
+  buf.writeBigUInt64LE(
+    assertU64(opts.vehicleModelKey == null ? 0 : opts.vehicleModelKey, 'STATE.vehicleModelKey'),
+    34
+  );
+  buf.writeUInt32LE(assertU32(opts.weaponHash == null ? 0 : opts.weaponHash, 'STATE.weaponHash'), 42);
   return buf;
 }
 
@@ -451,6 +465,8 @@ function decodeState(buf) {
     speed: buf.readFloatLE(28),
     flags: buf.readUInt8(32),
     health: buf.readUInt8(33),
+    vehicleModelKey: buf.readBigUInt64LE(34),
+    weaponHash: buf.readUInt32LE(42),
   };
 }
 
@@ -486,6 +502,7 @@ function encodeSnapshot(options) {
       nameBuf,
       modelKey: assertU64(peer.modelKey == null ? 0 : peer.modelKey, `SNAPSHOT.peers[${index}].modelKey`),
       vehicleModelKey: assertU64(peer.vehicleModelKey == null ? 0 : peer.vehicleModelKey, `SNAPSHOT.peers[${index}].vehicleModelKey`),
+      weaponHash: assertU32(peer.weaponHash == null ? 0 : peer.weaponHash, `SNAPSHOT.peers[${index}].weaponHash`),
     };
   });
   let size = SNAPSHOT_HEADER_BYTES;
@@ -513,7 +530,8 @@ function encodeSnapshot(options) {
     const afterName = offset + 31 + record.nameBuf.length;
     buf.writeBigUInt64LE(record.modelKey, afterName);
     buf.writeBigUInt64LE(record.vehicleModelKey, afterName + 8);
-    offset = afterName + 16;
+  buf.writeUInt32LE(record.weaponHash, afterName + 16);
+    offset = afterName + 20;
   }
   return buf;
 }
@@ -539,7 +557,7 @@ function decodeSnapshot(buf) {
     const nameLen = buf.readUInt8(offset + 30);
     const nameOffset = offset + 31;
     const afterName = nameOffset + nameLen;
-    if (afterName + 16 > buf.length) return null;
+    if (afterName + 20 > buf.length) return null;
     peers.push({
       playerId,
       lastSeq,
@@ -554,8 +572,9 @@ function decodeSnapshot(buf) {
       name: buf.toString('utf8', nameOffset, afterName),
       modelKey: buf.readBigUInt64LE(afterName),
       vehicleModelKey: buf.readBigUInt64LE(afterName + 8),
+    weaponHash: buf.readUInt32LE(afterName + 16),
     });
-    offset = afterName + 16;
+    offset = afterName + 20;
   }
   return { serverTick, count, peers };
 }

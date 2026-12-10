@@ -3,6 +3,32 @@
 本專案的變更記錄。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，
 版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [1.1.0] — 2026-12-10
+
+### 新增 — 同步能力（協議 v2）
+
+- **走路／跑步動畫同步**：遠端替身改用 `TASK_GO_TO_COORD_ANY_MEANS` 導航前進（會播走路/跑步動畫），
+  只有距離 > 20 m 或靜止時才硬設座標；傳送前先 `CLEAR_PED_TASKS`。
+- **載具同步**：發送端在 `STATE` 帶上 `vehicleModelKey`（u64）；接收端用 `spawnVehicle()` 生成對應載具、
+  `SET_PED_INTO_VEHICLE()` 把替身放上車，之後同步載具座標與朝向；下車後把載具無害化。
+  載具生成失敗會自動退回「只顯示行人」並記錄日誌。
+- **武器顯示同步**：發送端帶 `weaponHash`（u32，`GET_CURRENT_PED_WEAPON`）；接收端用
+  `SET_CURRENT_PED_WEAPON` 讓替身拿著同一把武器（純視覺，不做傷害同步）。
+- 三個功能都可用 `GTA6Coop.ini` 單獨關閉（`sync_anim` / `sync_vehicle` / `sync_weapon`）。
+
+### 變更 — 協議 v2（破壞性）
+
+- `STATE` 34 → **46 bytes**：新增 `vehicleModelKey`(u64)、`weaponHash`(u32)
+- `PEER` 47 → **51 bytes**：新增 `weaponHash`(u32)
+- `version` 由 `1` 升為 **`2`**；客戶端與伺服器必須同時更新，舊版回 `REJECT(2)`
+- 更新 `docs/PROTOCOL.md`、`server/test/selftest.js`（27 項）、`tools/verify-wire.js`（16 項）、
+  `tools/sim-players.js`、`tools/testrelay.js`
+
+### 驗證
+
+- 伺服器自測 27/27、協定位元對齊 16/16（v2）
+- 插件以 MinGW 編譯通過（604 KB，x64 DLL）
+- **尚未在遊戲內實測**動畫/載具/武器的視覺效果（需要一次進世界測試）
 ## [1.0.0] — 2026-12-10
 
 首個公開發行。目標遊戲版本：**Xbox Series v1.0.2.1**（PE timestamp `0x6AF783D4`），
@@ -88,4 +114,5 @@
 - v1 建議 ≤ 17 人
 - 從遊戲內清單按 `Enter` 切換伺服器之流程，在測試機因合成輸入限制無法自動化驗證
 
+[1.1.0]: https://github.com/OWNER/GTA6Coop/releases/tag/v1.1.0
 [1.0.0]: https://github.com/OWNER/GTA6Coop/releases/tag/v1.0.0

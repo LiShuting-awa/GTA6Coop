@@ -13,7 +13,7 @@
 namespace proto {
 
 constexpr uint32_t kMagic   = 0x50433647u;  // "G6CP" little-endian
-constexpr uint8_t  kVersion = 1;
+constexpr uint8_t  kVersion = 2;
 constexpr size_t   kMaxPacket = 1200;
 
 enum Type : uint8_t {

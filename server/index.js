@@ -687,8 +687,9 @@ class RelayServer {
       health: peer.state.health,
       name: peer.name,
       modelKey: peer.modelKey,
-      // STATE 沒有載具 model key 欄位（契約 §2.4 只送 model key in HELLO），故一律 0。
-      vehicleModelKey: 0n,
+      // v2：STATE 會帶載具 model key 與武器 hash
+      vehicleModelKey: peer.state.vehicleModelKey == null ? 0n : peer.state.vehicleModelKey,
+      weaponHash: peer.state.weaponHash == null ? 0 : peer.state.weaponHash,
     };
   }
 

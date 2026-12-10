@@ -17,7 +17,7 @@
 | 位移 | 型別 | 欄位 | 說明 |
 |---|---|---|---|
 | 0 | `u32` | `magic` | 固定 `0x50433647`，即 ASCII `"G6CP"` 的 LE 讀法 |
-| 4 | `u8` | `version` | 協定版本，目前 `1`。不符 → 回 `REJECT(2)` 並丟棄 |
+| 4 | `u8` | `version` | 協定版本，目前 **`2`**（v2 起 STATE/PEER 增加載具與武器欄位）。不符 → 回 `REJECT(2)` 並丟棄 |
 | 5 | `u8` | `type` | 見下表 |
 | 6 | `u16` | `reserved` | 必須為 `0`，接收端忽略 |
 
@@ -81,7 +81,7 @@
 
 `reason`：`1` 伺服器滿、`2` 版本不符、`3` 密碼錯誤、`4` 暱稱不合法、`5` 被踢/黑名單、`6` 其他。
 
-### 2.4 `STATE` (0x04) — C→S，固定 34 bytes
+### 2.4 `STATE` (0x04) — C→S，固定 46 bytes（v2）
 
 | off | 型別 | 欄位 | 說明 |
 |---|---|---|---|
@@ -92,7 +92,7 @@
 | 24 | `f32` | `heading` | 0..360 度 |
 | 28 | `f32` | `speed` | 公尺/秒（`GET_ENTITY_SPEED`） |
 | 32 | `u8` | `flags` | bit0 `inVehicle`、bit1 `dead`、bit2 `onFoot`、bit3 `inAir` |
-| 33 | `u8` | `health` | 0..255，由 `GET_ENTITY_HEALTH` 正規化 |
+| 33 | `u8` | `health` | 0..255，由 `GET_ENTITY_HEALTH` 正規化 |\n| 34 | `u64` | `vehicleModelKey` | **v2**：正在駕駛／乘坐的載具 64-bit model key；步行為 `0` |\n| 42 | `u32` | `weaponHash` | **v2**：目前手上的武器 hash；徒手為 `0`（純視覺同步） |
 
 > 不在 `STATE` 裡送 model key（在 `HELLO` 送一次即可）。
 
@@ -102,7 +102,7 @@
 |---|---|---|
 | 8 | `u32` | `serverTick` |
 | 12 | `u8` | `count` |
-| 13 | — | `count` 筆 `PEER` 記錄連續堆放（每筆 **47 + nameLen** bytes，已修正原文件 42 的筆誤） |
+| 13 | — | `count` 筆 `PEER` 記錄連續堆放（每筆 **51 + nameLen** bytes（v2；v1 為 47），已修正原文件 42 的筆誤） |
 
 `PEER` 記錄：
 
@@ -120,7 +120,7 @@
 | 30 | `u8` | `nameLen` |
 | 31 | `char[nameLen]` | `name` |
 | +0 | `u64` | `modelKey` | 該玩家的 64-bit model key（可能為 0） |
-| +8 | `u64` | `vehicleModelKey` | 在車上時的載具 model key，否則 `0` |
+| +8 | `u64` | `vehicleModelKey` | 在車上時的載具 model key，否則 `0` |\n| +16 | `u32` | `weaponHash` | **v2**：手上武器 hash，徒手 `0` |
 
 - `count = 0` 合法（線上只有自己）。
 - 客戶端以「本快照有沒有這個 `playerId`」判定加入/離開，不做另外的廣播。
@@ -303,7 +303,7 @@ C8
 
 ---
 
-## 7. 版本演進規則
+## 7. 版本演進規則\n\n> **v2（2026-12）**：`STATE` 34 → 46 bytes（新增 `vehicleModelKey`、`weaponHash`）；\n> `PEER` 47 → 51 bytes（新增 `weaponHash`）。`version` 由 `1` 升為 `2`，兩端必須同時更新。\n
 
 - 只加欄位到封包尾端 = 次版本（`version` 不變），舊端忽略尾端多餘位元組。
 - 改動既有欄位順序/語意 = 升 `version`，伺服器對舊版回 `REJECT(2)`。

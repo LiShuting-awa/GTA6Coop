@@ -48,6 +48,7 @@ typedef void (*fn_nativePush64)(uint64_t);
 typedef uint64_t* (*fn_nativeCall)();
 typedef VBOOL (*fn_nativeExists)(uint64_t);
 typedef VBOOL (*fn_spawnPed)(uint64_t, Vector3, float, Ped*);
+typedef VBOOL (*fn_spawnVehicle)(uint64_t, Vector3, float, Vehicle*);
 typedef void (*fn_drawRect)(float, float, float, float, uint32_t);
 typedef void (*fn_drawText)(const char*, float, float, float, uint32_t, int);
 typedef void (*fn_showNotification)(const char*);
@@ -69,6 +70,7 @@ struct Api {
     fn_nativeCall            nativeCall            = nullptr;
     fn_nativeExists          nativeExists          = nullptr;
     fn_spawnPed              spawnPed              = nullptr;
+    fn_spawnVehicle          spawnVehicle          = nullptr;
     fn_drawRect              drawRect              = nullptr;
     fn_drawText              drawText              = nullptr;
     fn_showNotification      showNotification      = nullptr;
@@ -111,6 +113,7 @@ inline int load(HMODULE hookModule, const char** miss, int max) {
     a.nativeCall       = (fn_nativeCall)      resolve(hookModule, "nativeCall");
     a.nativeExists     = (fn_nativeExists)    resolve(hookModule, "nativeExists");
     a.spawnPed         = (fn_spawnPed)        resolve(hookModule, "spawnPed");
+    a.spawnVehicle     = (fn_spawnVehicle)    resolve(hookModule, "spawnVehicle");
     a.drawRect         = (fn_drawRect)        resolve(hookModule, "drawRect");
     a.drawText         = (fn_drawText)        resolve(hookModule, "drawText");
     a.showNotification = (fn_showNotification)resolve(hookModule, "showNotification");

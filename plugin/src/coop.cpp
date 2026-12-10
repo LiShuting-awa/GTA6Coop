@@ -43,7 +43,7 @@ HMODULE g_hookModule = nullptr;
 // ===========================================================================
 // 常數
 // ===========================================================================
-#define GTA6COOP_VERSION "1.0.0"
+#define GTA6COOP_VERSION "1.1.0"
 static const char* kPluginTag = "[GTA6Coop] ";
 static const uint32_t kExpectedGameTimestamp = 1794606036u;  // Xbox Series v1.0.2.1
 static const uint32_t kExpectedHookMin = 0x00000300u;        // ViceHook >= 0.3.0 (0xMMmmpp)
@@ -115,6 +115,8 @@ static float    g_localHeading = 0;
 static float    g_localSpeed = 0;
 static uint8_t  g_localFlags = 0;
 static uint8_t  g_localHealth = 0;
+static uint64_t g_localVehModelKey = 0;
+static uint32_t g_localWeaponHash = 0;
 static int      g_hudVisible = 1;
 static bool     g_nametags = false;
 static bool     g_verbose = false;
@@ -261,6 +263,14 @@ struct Peer {
     bool     loggedSpawnFail = false;
     int      diagCount = 0;      // 定位檢查次數（生成後前幾秒）
     double   diagNext = 0;
+    // v1.1：載具 / 武器 / 動作
+    Entity   veh{};
+    bool     hasVeh = false;
+    double   lastVehTry = 0;
+    bool     loggedVehFail = false;
+    uint32_t weaponHash = 0;
+    uint32_t appliedWeapon = 0;
+    double   lastTaskAt = 0;
 };
 
 static std::vector<Peer> g_peers;
@@ -271,6 +281,16 @@ static Peer* FindPeer(uint32_t id) {
 }
 
 static void DespawnPeer(Peer& p) {
+    // 先處理載具
+    if (p.hasVeh) {
+        if (nv::DOES_ENTITY_EXIST(p.veh)) {
+            nv::SET_ENTITY_VISIBLE(p.veh, false);
+            nv::SET_ENTITY_COLLISION(p.veh, false, false, false);
+            nv::FREEZE_ENTITY_POSITION(p.veh, true);
+        }
+        p.veh = Entity::none();
+        p.hasVeh = false;
+    }
     if (!p.hasPed) return;
     if (nv::DOES_ENTITY_EXIST(p.ped)) {
         if (g_cfg.deleteRemote) {
@@ -329,6 +349,8 @@ static void SendState() {
     w.f32(g_localSpeed);
     w.u8(g_localFlags);
     w.u8(g_localHealth);
+    w.u64(g_localVehModelKey);   // v2：載具 model key（步行 0）
+    w.u32(g_localWeaponHash);    // v2：手上武器 hash（徒手 0）
     w.finish();
     g_net.sendPacket(w.data(), w.size());
     g_lastState = (uint64_t)NowMs();
@@ -439,6 +461,7 @@ static void HandleSnapshot(proto::Reader& r) {
         std::string name = r.str8(32);
         uint64_t modelKey = r.u64();
         uint64_t vehModelKey = r.u64();
+        uint32_t weaponHash = r.u32();
         if (!r.ok()) { LOGF("SNAPSHOT 解析失敗（第 %u 筆），整包丟棄", i); return; }
         if (pid == 0 || pid == g_playerId) continue;
 
@@ -469,6 +492,7 @@ static void HandleSnapshot(proto::Reader& r) {
         if (!name.empty()) p->name = Sanitize(name, 24);
         if (modelKey != 0) p->modelKey = modelKey;
         p->vehModelKey = vehModelKey;
+        p->weaponHash = weaponHash;
         p->target = Vector3{x, y, z, 0};
         p->targetH = NormHeading(heading);
         p->speed = speed;
@@ -542,6 +566,20 @@ static bool ReadLocalPlayer() {
     if (nv::IS_PED_IN_ANY_VEHICLE(me, false, false, false)) flags |= proto::F_IN_VEHICLE;
     else flags |= proto::F_ON_FOOT;
     g_localFlags = flags;
+
+    // v2：載具 model key（在車上才有）與手上武器 hash
+    g_localVehModelKey = 0;
+    g_localWeaponHash = 0;
+    if (flags & proto::F_IN_VEHICLE) {
+        Entity veh = nv::GET_VEHICLE_PED_IS_USING(me, true);
+        if (veh.valid() && nv::DOES_ENTITY_EXIST(veh)) {
+            g_localVehModelKey = nv::GET_ENTITY_MODEL_KEY(veh);
+        }
+    }
+    {
+        uint32_t wh = 0;
+        if (nv::GET_CURRENT_PED_WEAPON(me, &wh, 0, false)) g_localWeaponHash = wh;
+    }
 
     int hp = nv::GET_ENTITY_HEALTH(me);
     if (hp < 0) hp = 0;
@@ -646,16 +684,88 @@ static void UpdatePeerPeds(float dt) {
         }
         p.displayH = LerpAngle(p.displayH, p.targetH, k);
 
-        // ---- 設定位置 ----
-        if (g_cfg.positionNative == 1) {
-            nv::SET_ENTITY_COORDS_NO_OFFSET(p.ped, p.display, false, false, false, 0.0f);
-        } else {
-            // 官方 console 範例的參數形狀：SET_ENTITY_COORDS me $1 false false false false -1.0
-            nv::SET_ENTITY_COORDS(p.ped, p.display, false, false, false, false, -1.0f);
-        }
         float hOut = (g_cfg.headingUnits == 1) ? p.displayH * kDeg2Rad : p.displayH;
-        nv::SET_ENTITY_HEADING(p.ped, hOut);
-        if (g_feat.pedTask) nv::SET_PED_DESIRED_HEADING(p.ped, hOut);
+        bool inVehicle = ((p.flags & proto::F_IN_VEHICLE) != 0) && p.vehModelKey != 0;
+
+        // ---- 載具同步（v1.1）----
+        if (g_cfg.syncVehicle && inVehicle) {
+            if (!p.hasVeh && vh::g_api.spawnVehicle) {
+                double nowV = NowMs();
+                if (nowV - p.lastVehTry > 3000.0) {
+                    p.lastVehTry = nowV;
+                    Vehicle out{};
+                    VBOOL ok = vh::g_api.spawnVehicle(p.vehModelKey, p.display, p.displayH, &out);
+                    if (ok && out.valid()) {
+                        p.veh = out;
+                        p.hasVeh = true;
+                        nv::SET_ENTITY_INVINCIBLE(p.veh, true);
+                        nv::SET_PED_INTO_VEHICLE(p.ped, p.veh, -1);
+                        LOGF("已生成載具給替身 #%u model=0x%llX", p.id,
+                             (unsigned long long)p.vehModelKey);
+                    } else if (!p.loggedVehFail) {
+                        p.loggedVehFail = true;
+                        LOGF("載具生成失敗 #%u model=0x%llX（退回只顯示行人）", p.id,
+                             (unsigned long long)p.vehModelKey);
+                    }
+                }
+            }
+            if (p.hasVeh && nv::DOES_ENTITY_EXIST(p.veh)) {
+                nv::SET_ENTITY_COORDS(p.veh, p.display, false, false, false, false, -1.0f);
+                nv::SET_ENTITY_HEADING(p.veh, p.displayH);
+                if (!nv::IS_PED_IN_VEHICLE(p.ped, p.veh, false, false, false)) {
+                    nv::SET_PED_INTO_VEHICLE(p.ped, p.veh, -1);
+                }
+                if (g_cfg.syncWeapon && p.weaponHash != p.appliedWeapon) {
+                    nv::SET_CURRENT_PED_WEAPON(p.ped, p.weaponHash);
+                    p.appliedWeapon = p.weaponHash;
+                }
+                continue;  // 在車上就不再處理行人移動
+            }
+        } else if (p.hasVeh) {
+            // 下車：把替身的載具收起來（無害化，避免腳本堆積風險）
+            if (nv::DOES_ENTITY_EXIST(p.veh)) {
+                nv::SET_ENTITY_VISIBLE(p.veh, false);
+                nv::SET_ENTITY_COLLISION(p.veh, false, false, false);
+                nv::FREEZE_ENTITY_POSITION(p.veh, true);
+            }
+            p.veh = Entity::none();
+            p.hasVeh = false;
+            p.appliedWeapon = 0;
+            LOGV("替身 #%u 下車", p.id);
+        }
+
+        // ---- 走路/跑步動畫（v1.1）：用任務導航，只有太遠或靜止才硬設座標 ----
+        bool moving = p.speed > 0.4f;
+        if (g_cfg.syncAnim && moving && dist > 1.5f && dist < 20.0f) {
+            double nowT = NowMs();
+            if (nowT - p.lastTaskAt > 500.0) {
+                p.lastTaskAt = nowT;
+                float spd = p.speed;
+                if (spd < 1.0f) spd = 1.0f;
+                if (spd > 8.0f) spd = 8.0f;
+                nv::TASK_GO_TO_COORD_ANY_MEANS(p.ped, p.target, spd, Entity::none(), false, 0,
+                                               0.0f);
+            }
+            nv::SET_ENTITY_HEADING(p.ped, hOut);  // 只微調朝向，不硬拉座標以免打斷動畫
+        } else {
+            if (dist > 20.0f) {
+                nv::CLEAR_PED_TASKS(p.ped, false, false);  // 傳送前先清掉舊任務
+            }
+            if (g_cfg.positionNative == 1) {
+                nv::SET_ENTITY_COORDS_NO_OFFSET(p.ped, p.display, false, false, false, 0.0f);
+            } else {
+                // 官方 console 範例的參數形狀：SET_ENTITY_COORDS me $1 false false false false -1.0
+                nv::SET_ENTITY_COORDS(p.ped, p.display, false, false, false, false, -1.0f);
+            }
+            nv::SET_ENTITY_HEADING(p.ped, hOut);
+            if (g_feat.pedTask) nv::SET_PED_DESIRED_HEADING(p.ped, hOut);
+        }
+
+        // ---- 武器顯示（步行時；純視覺）----
+        if (g_cfg.syncWeapon && p.weaponHash != p.appliedWeapon) {
+            nv::SET_CURRENT_PED_WEAPON(p.ped, p.weaponHash);
+            p.appliedWeapon = p.weaponHash;
+        }
 
         // ---- 定位檢查（生成後前 3 秒，每秒一次）：確認「設定的座標」真的生效 ----
         if (p.diagCount < 3) {

@@ -24,7 +24,11 @@ struct Config {
     int   positionNative = 0;      // 0 = SET_ENTITY_COORDS（官方範例參數形狀，預設）
                                    // 1 = SET_ENTITY_COORDS_NO_OFFSET
     int   headingUnits = 1;        // 1 = 弧度（v1.0.2.1 實測）, 0 = 度
-    bool  deleteRemote = false;    // 玩家離開時是否真的刪除替身（v1 預設只「無害化」，避免腳本堆疊風險）
+    bool  deleteRemote = false;
+    // v1.1 同步開關（可在 ini 關掉）
+    bool  syncAnim = true;      // 走路/跑步動畫（用任務導航）
+    bool  syncVehicle = true;   // 遠端玩家開車時生成載具
+    bool  syncWeapon = true;    // 遠端玩家手上的武器（純視覺）    // 玩家離開時是否真的刪除替身（v1 預設只「無害化」，避免腳本堆疊風險）
     // [ui]
     bool  hud = true;
     bool  nametags = false;        // v1 預設關（畫面投影未在實機驗證）
@@ -125,6 +129,9 @@ inline int load(const std::string& path, Config& c) {
             else c.headingUnits = parseInt(v, c.headingUnits) ? 1 : 0;
         }
         else if (k == "delete_remote") c.deleteRemote = parseBool(v, c.deleteRemote);
+        else if (k == "sync_anim") c.syncAnim = parseBool(v, c.syncAnim);
+        else if (k == "sync_vehicle") c.syncVehicle = parseBool(v, c.syncVehicle);
+        else if (k == "sync_weapon") c.syncWeapon = parseBool(v, c.syncWeapon);
         else if (k == "hud") c.hud = parseBool(v, c.hud);
         else if (k == "nametags") c.nametags = parseBool(v, c.nametags);
         else if (k == "notifications") c.notifications = parseBool(v, c.notifications);

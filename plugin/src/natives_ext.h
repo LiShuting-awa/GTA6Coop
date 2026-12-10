@@ -6,7 +6,7 @@
 //      64-bit（見 ViceHook docs/SPAWNING.md §2.3：玩家 key = 0x6B13B6B43F959856）。
 //      這裡一律用原始 nativeCall 取/傳完整 64 位。
 //
-// 每個 id 後面的 `natives.h:LNNNN` 是它在 ViceHook SDK 標頭裡的實際行號，
+// 每個 id 後面的 natives.h:LNNNN 是它在 ViceHook SDK 標頭裡的實際行號，
 // 方便日後對照與驗證。
 #pragma once
 #include "vh_api.h"
@@ -193,6 +193,29 @@ inline bool GET_SCREEN_COORD_FROM_WORLD_COORD(Vector3 world, float* sx, float* s
 inline bool GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3 pos, float* groundZ, Vector3* normal) {
     return call<VBOOL>(0x9CE61954D5D63565ull, pos,
                        (Any)(uintptr_t)groundZ, (Any)(uintptr_t)normal) != 0;
+}
+
+// ---- 武器 / 動作 / 載具（v1.1 同步用）-------------------------------------
+// natives.h:L7981 — p1 是輸出指標（Hash*）
+inline bool GET_CURRENT_PED_WEAPON(Entity ped, uint32_t* outHash, int p2, bool p3) {
+    return call<VBOOL>(0x465FE2ABC5781BB4ull, ped, (Any)(uintptr_t)outHash, p2, (VBOOL)p3) != 0;
+}
+// natives.h:L8039 — 讓遠端替身「看起來」拿著同一把武器（純視覺，不做傷害同步）
+inline void SET_CURRENT_PED_WEAPON(Entity ped, uint32_t hash) {
+    call<void>(0xAB6883F352096D4Dull, ped, (Hash)hash, (VBOOL)1, 0, (VBOOL)0, (VBOOL)0, 0);
+}
+// natives.h:L6368 — 用導航走到座標：ped 會播走路/跑步動畫，取代「每幀硬設座標」的滑行
+inline void TASK_GO_TO_COORD_ANY_MEANS(Entity ped, Vector3 pos, float speed, Entity vehicle,
+                                       bool p4, Hash clipset, float p6) {
+    call<void>(0x8705C177A43BB734ull, ped, pos, speed, vehicle, (VBOOL)p4, clipset, p6);
+}
+// natives.h:L6166
+inline void CLEAR_PED_TASKS(Entity ped, bool b1, bool b2) {
+    call<void>(0xE9500D321E10C3EDull, ped, (VBOOL)b1, (VBOOL)b2);
+}
+// natives.h:L3581
+inline bool IS_PED_IN_VEHICLE(Entity ped, Entity veh, bool a, bool b, bool c) {
+    return call<VBOOL>(0xD86446245C11B5F8ull, ped, veh, (VBOOL)a, (VBOOL)b, (VBOOL)c) != 0;
 }
 
 }  // namespace nv

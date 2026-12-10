@@ -9,7 +9,7 @@ const COUNT = parseInt(arg('count', '3'), 10);
 const SECONDS = parseInt(arg('seconds', '60'), 10);
 const HOST = arg('host', '127.0.0.1');
 
-const MAGIC = 0x50433647, VERSION = 1, T = { HELLO: 1, WELCOME: 2, STATE: 4, BYE: 6 };
+const MAGIC = 0x50433647, VERSION = 2, T = { HELLO: 1, WELCOME: 2, STATE: 4, BYE: 6 };
 const w8 = (v) => Buffer.from([v & 0xff]);
 const w16 = (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
 const w32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };

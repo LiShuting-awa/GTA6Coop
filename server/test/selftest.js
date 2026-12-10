@@ -7,7 +7,7 @@
  *   node server/test/selftest.js
  *
  * 內容：
- *   1. 協定層：PROTOCOL.md §6 測試向量（fnv1a32 / HELLO 29 bytes / STATE 34 bytes）、
+ *   1. 協定層：PROTOCOL.md §6 測試向量（fnv1a32 / HELLO 29 bytes / STATE 46 bytes）、
  *      各封包編解碼往返、長度安全檢查、暱稱/聊天清洗與 UTF-8 截斷、SNAPSHOT 上限。
  *   2. 伺服器層：在 Node 內啟動真正的 UDP 伺服器 + 多個模擬客戶端，
  *      驗證握手、狀態轉發、不含自己、離線超時、密碼/版本/滿線拒絕、聊天廣播、
@@ -292,6 +292,7 @@ function makePeer(playerId, name) {
     name,
     modelKey: 0x6b13b6b43f959856n,
     vehicleModelKey: 0n,
+    weaponHash: 0,
   };
 }
 
@@ -299,7 +300,7 @@ function makePeer(playerId, name) {
 
 test('協定常數與 §6 測試向量：fnv1a32("hello") = 0x4F9F2CAB', () => {
   assert.equal(P.MAGIC, 0x50433647);
-  assert.equal(P.VERSION, 1);
+  assert.equal(P.VERSION, 2);
   assert.equal(P.HEADER_SIZE, 8);
   assert.equal(P.MAX_PACKET_BYTES, 1200);
   assert.equal(P.MAX_NAME_BYTES, 24);
@@ -323,8 +324,8 @@ test('§6 測試向量：HELLO 逐位元 29 bytes', () => {
     wantSync: 1,
   });
   assert.equal(hello.length, 29, `HELLO 應為 29 bytes，實際 ${hello.length}`);
-  assert.equal(hex(hello), '47364350010100004433221100000000036162635698953FB4B6136B01');
-  assert.deepEqual([...hello.subarray(0, 8)], [0x47, 0x36, 0x43, 0x50, 0x01, 0x01, 0x00, 0x00]);
+  assert.equal(hex(hello), '47364350020100004433221100000000036162635698953FB4B6136B01');
+  assert.deepEqual([...hello.subarray(0, 8)], [0x47, 0x36, 0x43, 0x50, 0x02, 0x01, 0x00, 0x00]);
   const decoded = P.decodeHello(hello);
   assert.ok(decoded);
   assert.equal(decoded.nonce, 0x11223344);
@@ -342,7 +343,7 @@ test('§6 測試向量：HELLO 逐位元 29 bytes', () => {
   }
 });
 
-test('§6 測試向量：STATE 逐位元 34 bytes', () => {
+test('§6 測試向量：STATE 逐位元 46 bytes（v2）', () => {
   const state = P.encodeState({
     seq: 7,
     x: 1.5,
@@ -353,8 +354,8 @@ test('§6 測試向量：STATE 逐位元 34 bytes', () => {
     flags: 0x04,
     health: 200,
   });
-  assert.equal(state.length, 34, `STATE 應為 34 bytes，實際 ${state.length}`);
-  assert.equal(hex(state), '4736435001040000070000000000C03F000010C00000F0410000B4420000000004C8');
+  assert.equal(state.length, 46, `STATE 應為 46 bytes，實際 ${state.length}`);
+  assert.equal(hex(state), '4736435002040000070000000000C03F000010C00000F0410000B4420000000004C8' + '0000000000000000' + '00000000');
   const decoded = P.decodeState(state);
   assert.ok(decoded);
   assert.equal(decoded.seq, 7);
@@ -426,11 +427,11 @@ test('WELCOME / REJECT / BYE / PING / PONG / CHAT 編解碼往返', () => {
   for (let n = 0; n < chatS2C.length; n += 1) assert.equal(P.decodeChatS2C(chatS2C.subarray(0, n)), null);
 });
 
-test('SNAPSHOT：PEER 欄位表（47 + nameLen）、count <= 17、單包 <= 1200', () => {
+test('SNAPSHOT：PEER 欄位表（51 + nameLen）、count <= 17、單包 <= 1200', () => {
   const peers = [makePeer(2, 'Bob'), makePeer(3, '小明')];
   const snapshot = P.encodeSnapshot({ serverTick: 42, peers });
-  // 13 + (4+4+20+2+1+3+8+8) + (…+6) = 13 + 50 + 53
-  assert.equal(snapshot.length, 13 + (47 + 3) + (47 + 6));
+  // 13 + (51+3) + (51+6) = v2（PEER 固定 51）
+  assert.equal(snapshot.length, 13 + (P.PEER_FIXED_BYTES + 3) + (P.PEER_FIXED_BYTES + 6));
   const decoded = P.decodeSnapshot(snapshot);
   assert.equal(decoded.serverTick, 42);
   assert.equal(decoded.count, 2);
@@ -440,10 +441,10 @@ test('SNAPSHOT：PEER 欄位表（47 + nameLen）、count <= 17、單包 <= 1200
   const empty = P.encodeSnapshot({ serverTick: 1, peers: [] });
   assert.equal(empty.length, 13);
   assert.equal(P.decodeSnapshot(empty).count, 0);
-  // 17 筆 * 12 bytes 名稱 = 13 + 17 * 59 = 1016 <= 1200
+  // 17 筆 * 12 bytes 名稱 = 13 + 17 * 63 = 1084 <= 1200（v2）
   const fit17 = Array.from({ length: 17 }, (_, i) => makePeer(i + 1, 'n'.repeat(12)));
-  assert.equal(P.encodeSnapshot({ serverTick: 1, peers: fit17 }).length, 13 + 17 * (47 + 12));
-  // 17 筆 * 24 bytes 名稱 = 1220 > 1200 → 必須拋 RangeError（由伺服器動態減筆數）
+  assert.equal(P.encodeSnapshot({ serverTick: 1, peers: fit17 }).length, 13 + 17 * (P.PEER_FIXED_BYTES + 12));
+  // 17 筆 * 24 bytes 名稱 = 13 + 17*75 = 1288 > 1200 → 必須拋 RangeError（由伺服器動態減筆數）
   assert.throws(
     () => P.encodeSnapshot({ serverTick: 1, peers: Array.from({ length: 17 }, (_, i) => makePeer(i + 1, 'n'.repeat(24))) }),
     RangeError
@@ -471,7 +472,7 @@ test('長度安全檢查：壞 magic / 壞 version / 越界前綴一律回 null'
   badMagic.writeUInt32LE(0xdeadbeef, 0);
   assert.equal(P.decodeState(badMagic), null);
   const badVersion = Buffer.from(state);
-  badVersion.writeUInt8(2, 4);
+  badVersion.writeUInt8(1, 4); // v1 舊版
   assert.equal(P.decodeState(badVersion), null);
   const badType = Buffer.from(state);
   badType.writeUInt8(P.TYPE.HELLO, 5);
@@ -843,7 +844,7 @@ test('版本不符 → REJECT(2)；壞 magic 靜默丟棄', async () => {
   const { server, addr } = await startServer();
   const client = await newClient(addr, 'v2');
   const hello = P.encodeHello({ nonce: 1, passwordHash: 0, name: 'v2', modelKey: 0n, wantSync: 1 });
-  hello.writeUInt8(2, 4); // version = 2
+  hello.writeUInt8(1, 4); // version = 1（舊版）
   let from = client.mark();
   client.send(hello);
   assert.equal((await client.waitReject({ from })).reason, P.REJECT_REASON.VERSION);
@@ -1027,7 +1028,7 @@ test('日誌：加入/離開/拒絕/每 10 秒統計（測試以 120ms 加速）
   assert.match(text, /\[-\] 離開 playerId=1 name="A" addr=\S+ reason=bye/);
   assert.match(text, /\[!\] 拒絕 addr=\S+ reason=1\(伺服器滿\)/);
   assert.match(text, /\[=\] 統計 .*players=/);
-  assert.match(text, /\[i\] GTA6Coop 中繼伺服器 v1 已啟動/);
+  assert.match(text, /\[i\] GTA6Coop 中繼伺服器 v2 已啟動/);
   for (const line of lines) {
     assert.match(line, /^\d{2}:\d{2}:\d{2}\.\d{3} \[[+\-=!i]\] /, `日誌格式不符：${line}`);
   }

@@ -15,7 +15,7 @@ function arg(n, d) { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 
 const PORT = parseInt(arg('port', '24899'), 10);
 const HOST = arg('host', '127.0.0.1');
 
-const MAGIC = 0x50433647, VERSION = 1;
+const MAGIC = 0x50433647, VERSION = 2;
 const T = { HELLO: 1, WELCOME: 2, REJECT: 3, STATE: 4, SNAPSHOT: 5, BYE: 6, PING: 7 };
 
 let failures = 0;
@@ -83,6 +83,7 @@ function parseSnapshot(buf) {
     off += nameLen;
     p.modelKey = buf.readBigUInt64LE(off); off += 8;
     p.vehicleModelKey = buf.readBigUInt64LE(off); off += 8;
+    p.weaponHash = buf.readUInt32LE(off); off += 4;
     peers.push(p);
   }
   return { serverTick, count, peers, parsedBytes: off, totalBytes: buf.length };
@@ -138,8 +139,9 @@ function bindAndHello(c) {
   const stateBuf = packet(T.STATE, [
     w32(A_STATE.seq), wf(A_STATE.x), wf(A_STATE.y), wf(A_STATE.z),
     wf(A_STATE.heading), wf(A_STATE.speed), w8(A_STATE.flags), w8(A_STATE.health),
+    w64(0n), w32(0),
   ]);
-  check('STATE 封包長度 = 34 bytes（契約 §6）', stateBuf.length === 34, `實際 ${stateBuf.length}`);
+  check('STATE 封包長度 = 46 bytes（契約 §6 v2）', stateBuf.length === 46, `實際 ${stateBuf.length}`);
   for (let i = 0; i < 3; i++) {
     A.sock.send(stateBuf, PORT, HOST);
     await new Promise((r) => setTimeout(r, 60));
@@ -164,7 +166,7 @@ function bindAndHello(c) {
   const last = B.snapshots[B.snapshots.length - 1];
   if (last) {
     console.log(`  最後一包：tick=${last.serverTick} count=${last.count} 解析用掉 ${last.parsedBytes}/${last.totalBytes} bytes`);
-    check('解析後剛好吃完整包（PEER 記錄 = 47 + nameLen）',
+    check('解析後剛好吃完整包（PEER 記錄 = 51 + nameLen）',
       last.parsedBytes === last.totalBytes, `${last.parsedBytes} vs ${last.totalBytes}`);
 
     const me = last.peers.find((p) => p.playerId === B.id);

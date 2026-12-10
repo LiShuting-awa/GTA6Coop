@@ -9,7 +9,7 @@ Press **F7** in game, pick a server, connect. That's it.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#requirements)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#server)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
 
 [繁體中文](README.md) · [Server deployment](deploy/README.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
 
@@ -21,9 +21,9 @@ Press **F7** in game, pick a server, connect. That's it.
 |---|---|
 | An in-game server browser (F7) that can join **anyone's** server | ❌ A way to connect to official GTA Online |
 | Real-time player position/heading sync at 20 Hz | ❌ Mission, story or save-game sync |
-| Remote players rendered as NPC stand-ins (`spawnPed`) | ❌ Animation / vehicle / weapon sync (stand-ins slide) |
-| A one-command UDP relay server (Node.js, zero npm deps) | ❌ Anti-cheat, authoritative simulation, encryption |
-| A read-only web dashboard (who's online, where, latency, events) | ❌ A public server-list service (bring your own list file) |
+| Remote players rendered as NPC stand-ins (`spawnPed`) | ❌ Authoritative simulation (relay runs no game physics) |
+| **Walk/run animation, vehicles and held weapons** (v1.1) | ❌ Real anti-cheat (server-side sanity checks only) |\n| A one-command UDP relay server (Node.js, zero npm deps) | ❌ Encryption (planned) |
+| A read-only web dashboard (who's online, where, latency, events) | ❌ A public server-list service (planned) |
 
 > This project ships **no Rockstar game files, assets or keys**. You must own a copy of the game.
 > Not affiliated with Rockstar Games or Take-Two Interactive.
@@ -204,7 +204,7 @@ open/probe/navigate, relay server 27/27 self-test, bit-exact protocol alignment 
 
 Limitations:
 
-- Position and heading only — no walking/vehicle/weapon animations
+- Vehicle collision/damage is not synced; weapons are visual only (no damage sync)
 - No authoritative simulation; a malicious client can report bogus positions
 - Plaintext UDP; `--password` is only a "fat finger" guard → use WireGuard/Tailscale for privacy
 - Recommended ≤ 17 players; no persistence, no ban/kick

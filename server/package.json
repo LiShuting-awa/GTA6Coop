@@ -1,6 +1,6 @@
 {
   "name": "gta6coop-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "UDP relay server + read-only web dashboard for GTA6Coop (unofficial private co-op for GTA VI on PC via LARP)",
   "license": "MIT",
   "private": true,

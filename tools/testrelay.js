@@ -16,7 +16,7 @@ const TIMEOUT_MS = 6000;
 const FAKE = args.includes('--fake');
 
 const MAGIC = 0x50433647;
-const VERSION = 1;
+const VERSION = 2;
 const T = { HELLO: 1, WELCOME: 2, REJECT: 3, STATE: 4, SNAPSHOT: 5, BYE: 6, PING: 7, PONG: 8 };
 
 function fnv1a32(s) {
@@ -175,7 +175,7 @@ setInterval(() => {
     for (const o of others) {
       parts.push(w32(o.id), w32(o.lastSeq),
         wf(o.x), wf(o.y), wf(o.z), wf(o.heading), wf(o.speed),
-        w8(o.flags), w8(o.health), nameBuf(o.name), w64(o.modelKey), w64(0));
+        w8(o.flags), w8(o.health), nameBuf(o.name), w64(o.modelKey), w64(0), w32(0));
     }
     send(target.addr, target.port, packet(T.SNAPSHOT, parts));
   }

@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#系統需求)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#伺服器端)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
 
 [English](README.en.md) · [伺服器部署](deploy/README.md) · [通訊協定](docs/PROTOCOL.md) · [變更記錄](CHANGELOG.md)
 
@@ -20,9 +20,11 @@
 |---|---|
 | 遊戲內伺服器瀏覽器（F7），可連任何人的伺服器 | ❌ 官方 GTA Online 的連線能力 |
 | 玩家位置／朝向即時同步（20 Hz） | ❌ 任務、劇情、存檔同步 |
-| 遠端玩家的 NPC 替身（`spawnPed` + 每幀更新） | ❌ 動作／載具／武器動畫同步（替身移動是滑行） |
-| 一鍵架設 UDP 中繼伺服器（Node.js，無 npm 相依） | ❌ 反作弊、權威模擬、加密 |
-| 唯讀可視化網頁面板（誰在線、在哪、延遲、事件） | ❌ 公開伺服器清單服務（目前需自帶清單檔） |
+| **走路／跑步動畫同步**（v1.1：任務導航，不再滑行） | ❌ 權威模擬（伺服器不跑遊戲物理） |
+| **遠端玩家開車**（v1.1：生成對應載具並把人放上車） | ❌ 真反作弊（只能做伺服器端合理性防護） |
+| **武器顯示同步**（v1.1：純視覺，不做傷害同步） | ❌ 加密（規劃中） |
+| 一鍵架設 UDP 中繼伺服器（Node.js，無 npm 相依） | ❌ 公開伺服器清單服務（規劃中） |
+| 唯讀可視化網頁面板（誰在線、在哪、延遲、事件） | |
 
 > 本專案**不含任何 Rockstar 遊戲檔案、素材或密鑰**。你必須自備合法持有的遊戲副本。
 > 本專案與 Rockstar Games / Take-Two Interactive 無任何關聯。
@@ -192,7 +194,7 @@ node tools/sim-players.js --port 24888 --count 5 --seconds 300
 
 ---
 
-## 已驗證 / 已知限制
+## 已驗證 / 已知限制\n\n> **v1.1 協議升級**：`STATE` 34→46 bytes、`PEER` 47→51 bytes，`version` 1→2。\n> 客戶端與伺服器**必須同時更新**；舊版會被 `REJECT(2)`。
 
 **實機驗證過**（RTX 4060 Ti、LARP v1.2.6-rc.1、遊戲 v1.0.2.1）：
 
@@ -205,7 +207,7 @@ node tools/sim-players.js --port 24888 --count 5 --seconds 300
 
 **限制**：
 
-- 只同步位置與朝向；替身不會走路動畫、不會開車、不會拿槍
+- 動畫/載具/武器為 v1.1 新增：載具碰撞與損壞不連動、武器只顯示不造成傷害
 - 伺服器不做權威模擬（惡意客戶端可亂報位置，但不影響你的存檔）
 - UDP 明文，`--password` 只是防手滑 → 對外請走 WireGuard／Tailscale
 - v1 建議 ≤ 17 人；無持久化、無黑名單／踢人
