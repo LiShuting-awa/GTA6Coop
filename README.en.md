@@ -63,6 +63,19 @@ Live minimap with trails and a scale bar, 60-second history charts, packet rates
 
 ---
 
+### Character-library launcher
+
+Double-click **`launcher\啟動啟動器.bat`** for a single window that manages:
+
+- **Profiles** — each with its own nickname, server, sync options and a **save backup/restore** (~1.3 MB)
+- **One-click launch** — applies the profile, then starts the game through LARP (Xbox Series X/S mode)
+- **Server status** — players, latency, password flag (probing never joins the server)
+- **Game log** tail
+
+Restoring a save always snapshots the current one first. See [launcher/README.md](launcher/README.md).
+
+---
+
 ## Requirements
 
 - Windows 10/11 x64
@@ -180,6 +193,7 @@ Player A                     Relay server                    Player B
 GTA6Coop/
 ├─ plugin/           C++ .asi client (src/ + build/build.ps1)
 ├─ server/           UDP relay + dashboard + self-test (Node.js)
+├─ launcher/         character-library launcher (Node + web UI)
 ├─ deploy/           cloud deployment: systemd / Docker / client-pack sources
 ├─ scripts/          install.ps1, pack-client.ps1
 ├─ tools/            server-window.ps1, check-server.ps1, sim-players.js, verify-wire.js

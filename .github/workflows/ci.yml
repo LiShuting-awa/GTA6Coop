@@ -30,7 +30,7 @@ jobs:
       - name: Syntax check (JS)
         run: |
           set -e
-          for f in server/index.js server/lib/*.js server/test/*.js tools/*.js; do
+          for f in server/index.js server/lib/*.js server/test/*.js tools/*.js launcher/server.js; do
             echo "node --check $f"
             node --check "$f"
           done

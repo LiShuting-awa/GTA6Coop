@@ -60,6 +60,17 @@ node server/index.js --port 24888 --name "阿明的伺服器" --dashboard 8080
 小地圖（含軌跡與比例尺）、60 秒歷史曲線、封包速率、事件記錄。
 另有 `tools/啟動伺服器視窗.bat` 可用 Edge/Chrome 的 app 模式開一個**獨立視窗**（關窗即關伺服器）。
 
+### 角色庫啟動器（給不想碰 ini 的朋友）
+
+雙擊 **`launcher\啟動啟動器.bat`**，用一個視窗管理：
+
+- **角色庫**：每個角色有自己的暱稱、伺服器、同步選項，以及**存檔備份／還原**（一份約 1.3 MB）
+- **一鍵啟動**：套用設定後直接用 LARP 以 Xbox Series X／S 模式開遊戲
+- **伺服器狀態**：人數、延遲、是否需要密碼（探測不會加入伺服器）
+- **遊戲日誌**：直接看 `play.log` 尾段
+
+還原存檔前會**自動快照**目前存檔，誤按也能救回。細節見 [launcher/README.md](launcher/README.md)。
+
 ---
 
 ## 系統需求
@@ -73,6 +84,13 @@ node server/index.js --port 24888 --name "阿明的伺服器" --dashboard 8080
 ---
 
 ## 快速開始
+
+### A0. 用啟動器（最簡單）
+
+1. 解壓朋友的 `GTA6Coop-Client-*.zip`
+2. 雙擊 **`launcher\啟動啟動器.bat`** → 新增角色（填暱稱、伺服器）→ 按「啟動（X）」
+
+---
 
 ### A. 我只是想玩（加入朋友的伺服器）
 
@@ -182,6 +200,7 @@ GTA6Coop/
 │  ├─ index.js       CLI / 連線狀態機 / SNAPSHOT
 │  ├─ lib/           protocol.js（編解碼）、dashboard.js（HTTP+SSE）
 │  └─ test/          selftest.js（27 項）
+├─ launcher/         角色庫啟動器（Node + 網頁 UI）
 ├─ deploy/           雲端部署：systemd / Docker / 朋友一鍵包來源
 ├─ scripts/          install.ps1（部署）、pack-client.ps1（產生朋友包）
 ├─ tools/            server-window.ps1、check-server.ps1、sim-players.js、verify-wire.js
