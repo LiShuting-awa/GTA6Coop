@@ -102,6 +102,21 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Server 你的IP -Playe
 需要可攜式 **MinGW-w64**（x86_64、posix-seh、UCRT）。不需要 Visual Studio。
 產物：`dist\GTA6Coop.asi`（x64 DLL，只依賴 KERNEL32 / WS2_32 / 系統 UCRT）。
 
+### D. 我要發佈到 GitHub
+
+把這個專案推上你自己的 GitHub（含安全檢查）：
+
+```powershell
+cd <專案根>
+pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser 你的帳號
+```
+
+它會先檢查「有沒有誤把遊戲檔／大檔／個人路徑加進版控」，全部通過才動手：
+把文件裡的 `OWNER` 換成你的帳號 → 分支改名 `main` → 設定 remote →
+（有 `gh` CLI 且已登入時）自動建立 repo 並推送。
+
+常用選項：`-DryRun`（只檢查）、`-SkipPush`（只準備）、`-Visibility public`、`-RepoName 其他名字`。
+
 ---
 
 ## 遊戲內操作

@@ -104,6 +104,18 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Server <host> -PlayerN
 Requires a portable **MinGW-w64** toolchain (x86_64, posix-seh, UCRT). Visual Studio is not needed.
 Output: `dist\GTA6Coop.asi` — an x64 DLL that only depends on KERNEL32, WS2_32 and the system UCRT.
 
+### D. Publish to GitHub
+
+```powershell
+cd <repo>
+pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser yourname
+```
+
+Runs safety checks first (no game files, no oversized blobs, no personal paths), then replaces the
+`OWNER` placeholders, renames the branch to `main`, sets the remote and — if the `gh` CLI is
+authenticated — creates the repository and pushes. Options: `-DryRun`, `-SkipPush`,
+`-Visibility public`, `-RepoName`.
+
 ---
 
 ## In-game keys
