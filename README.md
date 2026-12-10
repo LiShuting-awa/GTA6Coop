@@ -112,7 +112,7 @@ pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser 你的帳號
 ```
 
 它會先檢查「有沒有誤把遊戲檔／大檔／個人路徑加進版控」，全部通過才動手：
-把文件裡的 `OWNER` 換成你的帳號 → 分支改名 `main` → 設定 remote →
+把文件裡的 `OWNER` 換成你的帳號 → 保持在 `master` 分支 → 設定 remote →
 （有 `gh` CLI 且已登入時）自動建立 repo 並推送。
 
 常用選項：`-DryRun`（只檢查）、`-SkipPush`（只準備）、`-Visibility public`、`-RepoName 其他名字`。

@@ -112,7 +112,7 @@ pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser yourname
 ```
 
 Runs safety checks first (no game files, no oversized blobs, no personal paths), then replaces the
-`OWNER` placeholders, renames the branch to `main`, sets the remote and — if the `gh` CLI is
+`OWNER` placeholders, keeps the branch on `master`, sets the remote and — if the `gh` CLI is
 authenticated — creates the repository and pushes. Options: `-DryRun`, `-SkipPush`,
 `-Visibility public`, `-RepoName`.
 

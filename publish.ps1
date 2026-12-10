@@ -23,7 +23,7 @@ param(
     [string]$RepoName = "GTA6Coop",
     [ValidateSet("private", "public")]
     [string]$Visibility = "private",
-    [string]$Branch = "main",
+    [string]$Branch = "master",
     [switch]$DryRun,
     [switch]$SkipPush,
     [switch]$ForceRemote,
