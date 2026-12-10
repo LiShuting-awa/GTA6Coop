@@ -10,15 +10,16 @@
    0. 設計變數（深色遊戲 HUD：深藍黑面板 + 青色左側強調條）
    ========================================================================= */
 :root {
-  --bg: #04070d;
-  --panel-hi: rgba(13, 22, 40, 0.90);
-  --panel-lo: rgba(7, 12, 22, 0.94);
-  --line: rgba(64, 226, 255, 0.16);
-  --line-soft: rgba(64, 226, 255, 0.08);
+  --bg: #050914;
+  --panel-hi: rgba(13, 21, 38, 0.94);
+  --panel-lo: rgba(7, 12, 24, 0.96);
+  --line: rgba(132, 196, 255, 0.14);
+  --line-soft: rgba(132, 196, 255, 0.08);
   --accent: #2ee6ff;
+  --accent-2: #8a7cff;
   --text: #e8f4ff;
-  --muted: #7d92ad;
-  --muted-2: #54677e;
+  --muted: #93a5bc;
+  --muted-2: #667991;
   --ok: #39f28a;
   --warn: #ffcf3d;
   --bad: #ff4d67;
@@ -38,8 +39,9 @@ body {
   color: var(--text);
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 620px at 12% -12%, rgba(46, 230, 255, 0.10), transparent 62%),
-    radial-gradient(900px 620px at 108% 112%, rgba(122, 70, 255, 0.10), transparent 62%);
+    radial-gradient(900px 520px at 8% -10%, rgba(46, 230, 255, 0.13), transparent 65%),
+    radial-gradient(780px 520px at 92% 115%, rgba(138, 124, 255, 0.12), transparent 68%),
+    linear-gradient(145deg, #050914 0%, #070b16 58%, #080b18 100%);
   background-attachment: fixed;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
@@ -55,10 +57,10 @@ body::before {
   background-image:
     linear-gradient(rgba(46, 230, 255, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(46, 230, 255, 0.045) 1px, transparent 1px);
-  background-size: 72px 72px;
+  background-size: 64px 64px;
   -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
   mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
-  opacity: 0.6;
+  opacity: 0.38;
 }
 body::after {
   content: "";
@@ -83,6 +85,7 @@ body::after {
   grid-template-rows: auto auto minmax(0, 1.12fr) minmax(0, 1fr);
   gap: 12px;
   padding: 14px 16px 16px;
+  isolation: isolate;
   height: 100vh;
 }
 .topbar { grid-column: 1 / -1; }
@@ -99,8 +102,11 @@ body::after {
   display: flex;
   align-items: center;
   gap: 18px;
-  min-height: 50px;
-  padding: 0 4px 10px 2px;
+  min-height: 58px;
+  padding: 6px 10px 10px 8px;
+  margin: 0 -2px;
+  border-radius: 12px 12px 4px 4px;
+  background: linear-gradient(90deg, rgba(46, 230, 255, 0.035), rgba(138, 124, 255, 0.025) 60%, transparent);
   position: relative;
 }
 .topbar::after {
@@ -132,7 +138,7 @@ body::after {
 }
 .brand-txt h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.15;
@@ -143,7 +149,7 @@ body::after {
   margin-top: 2px;
   font-size: 9px;
   letter-spacing: 0.26em;
-  color: var(--muted-2);
+  color: #8398af;
   white-space: nowrap;
 }
 
@@ -179,6 +185,7 @@ body::after {
   gap: 7px;
   padding: 5px 11px 5px 9px;
   border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(46, 230, 255, 0.3);
   background: rgba(46, 230, 255, 0.07);
   font-size: 12px;
@@ -217,12 +224,21 @@ body::after {
 .card {
   position: relative;
   min-width: 0;
-  padding: 8px 12px 9px 14px;
-  border-radius: 7px;
+  min-height: 74px;
+  padding: 11px 12px 10px 15px;
+  border-radius: 10px;
   border: 1px solid var(--line);
-  background: linear-gradient(160deg, rgba(16, 27, 47, 0.92), rgba(8, 13, 24, 0.94));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 6px 18px rgba(0, 0, 0, 0.35);
+  background:
+    linear-gradient(145deg, rgba(21, 34, 58, 0.84), rgba(8, 14, 27, 0.96)),
+    var(--panel-lo);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 8px 24px rgba(0, 0, 0, 0.28);
   overflow: hidden;
+  transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+}
+.card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(46, 230, 255, 0.26);
+  background: linear-gradient(145deg, rgba(24, 43, 70, 0.92), rgba(8, 14, 27, 0.97));
 }
 .card::before {
   content: "";
@@ -291,10 +307,12 @@ body::after {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  background:
+    linear-gradient(180deg, rgba(15, 25, 44, 0.58), transparent 28%),
+    linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.025);
   overflow: hidden;
 }
 /* 青色左側強調條（配合參考 HUD 風格） */

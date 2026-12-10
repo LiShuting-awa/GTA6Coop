@@ -15,6 +15,21 @@ Press **F7** in game, pick a server, connect. That's it.
 
 ---
 
+## Project at a glance
+
+GTA6Coop is an experimental private-coop package built around three connected pieces:
+
+| Piece | Purpose |
+|---|---|
+| **In-game plugin** | Shows servers, connects players, syncs position and orientation, and renders remote players |
+| **UDP relay server** | Passes live player state between clients and exposes a read-only local dashboard |
+| **Dashboard** | Displays online players, map trails, network traffic, 60-second history, and join/leave events |
+
+The implementation focuses on lightweight state relay rather than a hosted matchmaking platform:
+players can run their own relay, manage a small private roster, and monitor activity from one browser window.
+
+---
+
 ## What it is / what it is not
 
 | It is | It is not |
