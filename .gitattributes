@@ -1,0 +1,20 @@
+# 統一行尾：原始碼用 LF，Windows 腳本用 CRLF
+* text=auto eol=lf
+*.md text eol=lf
+*.js text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.ini text eol=crlf
+
+# 二進位
+*.dll binary
+*.asi binary
+*.lib binary
+*.exe binary
+*.png binary
+*.jpg binary
+*.zip binary

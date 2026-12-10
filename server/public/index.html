@@ -1,0 +1,2303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>GTA6Coop 伺服器 · 狀態面板</title>
+<style>
+/* =========================================================================
+   0. 設計變數（深色遊戲 HUD：深藍黑面板 + 青色左側強調條）
+   ========================================================================= */
+:root {
+  --bg: #04070d;
+  --panel-hi: rgba(13, 22, 40, 0.90);
+  --panel-lo: rgba(7, 12, 22, 0.94);
+  --line: rgba(64, 226, 255, 0.16);
+  --line-soft: rgba(64, 226, 255, 0.08);
+  --accent: #2ee6ff;
+  --text: #e8f4ff;
+  --muted: #7d92ad;
+  --muted-2: #54677e;
+  --ok: #39f28a;
+  --warn: #ffcf3d;
+  --bad: #ff4d67;
+  --car: #4da3ff;
+  --air: #c66bff;
+  --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+  --sans: "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 620px at 12% -12%, rgba(46, 230, 255, 0.10), transparent 62%),
+    radial-gradient(900px 620px at 108% 112%, rgba(122, 70, 255, 0.10), transparent 62%);
+  background-attachment: fixed;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 背景網格 + 極淡掃描線（純 CSS，無外部圖檔） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(46, 230, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 230, 255, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
+  mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
+  opacity: 0.6;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
+  opacity: 0.5;
+}
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* =========================================================================
+   1. 版面骨架（1280x800 一頁不捲動；事件記錄自己捲）
+   ========================================================================= */
+.app {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 356px;
+  grid-template-rows: auto auto minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 16px 16px;
+  height: 100vh;
+}
+.topbar { grid-column: 1 / -1; }
+.cards { grid-column: 1 / -1; }
+.table-panel { grid-column: 1 / 3; grid-row: 3; }
+.events-panel { grid-column: 3; grid-row: 3 / 5; }
+.map-panel { grid-column: 1; grid-row: 4; }
+.chart-panel { grid-column: 2; grid-row: 4; }
+
+/* =========================================================================
+   2. 頂部狀態列
+   ========================================================================= */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 50px;
+  padding: 0 4px 10px 2px;
+  position: relative;
+}
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(46, 230, 255, 0.55), rgba(46, 230, 255, 0.16) 42%, transparent 88%);
+}
+
+.brand { display: flex; align-items: center; gap: 11px; flex: none; }
+.brand-mark { position: relative; width: 34px; height: 34px; flex: none; }
+.brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #7ff4ff, #0a6c8f);
+  clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
+  box-shadow: 0 0 18px rgba(46, 230, 255, 0.5);
+}
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background: #050a12;
+  clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
+}
+.brand-txt h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.brand-txt h1 .thin { font-weight: 400; color: #a5bfd6; letter-spacing: 0.06em; }
+.brand-sub {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.26em;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.topmeta { display: flex; align-items: stretch; gap: 16px; flex: none; }
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(64, 226, 255, 0.16);
+  min-width: 0;
+}
+.meta-k {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.meta-v {
+  font-size: 13px;
+  color: #dcefff;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.meta-v.is-ok { color: var(--ok); }
+.meta-v.is-bad { color: var(--bad); }
+
+.topright { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
+
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(46, 230, 255, 0.3);
+  background: rgba(46, 230, 255, 0.07);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.conn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; }
+.conn--live { border-color: rgba(57, 242, 138, 0.42); background: rgba(57, 242, 138, 0.10); color: #c8ffe0; }
+.conn--live .conn-dot { background: var(--ok); box-shadow: 0 0 9px var(--ok); animation: hudPulse 1.6s ease-in-out infinite; }
+.conn--poll { border-color: rgba(255, 207, 61, 0.42); background: rgba(255, 207, 61, 0.10); color: #ffeeb5; }
+.conn--poll .conn-dot { background: var(--warn); box-shadow: 0 0 9px var(--warn); animation: hudPulse 1.1s ease-in-out infinite; }
+.conn--wait { border-color: rgba(125, 146, 173, 0.35); background: rgba(125, 146, 173, 0.10); color: #c7d6e6; }
+.conn--wait .conn-dot { background: var(--muted); box-shadow: none; animation: hudBlink 1s steps(2, start) infinite; }
+.conn--bad { border-color: rgba(255, 77, 103, 0.5); background: rgba(255, 77, 103, 0.12); color: #ffd0d6; }
+.conn--bad .conn-dot { background: var(--bad); box-shadow: 0 0 9px var(--bad); }
+
+.uptime { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.uptime-k { font-size: 9px; letter-spacing: 0.16em; color: var(--muted-2); }
+.uptime-v { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: 0.05em; }
+
+.lastupd {
+  font-size: 10.5px;
+  color: var(--muted-2);
+  padding-left: 13px;
+  border-left: 1px solid rgba(64, 226, 255, 0.14);
+  white-space: nowrap;
+}
+.lastupd .mono { color: #a9c6dd; font-size: 11px; }
+
+/* =========================================================================
+   3. 統計卡片列
+   ========================================================================= */
+.cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 8px 12px 9px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(16, 27, 47, 0.92), rgba(8, 13, 24, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 6px 18px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(46, 230, 255, 0.55);
+}
+.card--ok::before { background: var(--ok); box-shadow: 0 0 10px rgba(57, 242, 138, 0.5); }
+.card--bad { border-color: rgba(255, 77, 103, 0.34); }
+.card--bad::before { background: var(--bad); box-shadow: 0 0 10px rgba(255, 77, 103, 0.55); }
+
+.card-k {
+  font-size: 9.5px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-v { margin-top: 5px; display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.card-v > .mono {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: #fff;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-v--sm > .mono { font-size: 14px; }
+.unit { font-size: 10px; color: var(--muted-2); letter-spacing: 0.06em; white-space: nowrap; }
+/* 「進 / 出」這種兩數值卡片在 1440 寬會被 ellipsis 截掉，縮小一級並用等寬數字對齊 */
+#cardPps .card-v > .mono,
+#cardTraffic .card-v > .mono,
+#cardTotal .card-v > .mono {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+#cardTotal .card-v > .mono { font-size: 15.5px; }
+.card-s {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-triple { margin-top: 5px; display: flex; gap: 12px; }
+.trip { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.trip b { font-size: 16px; font-weight: 600; line-height: 1.15; color: #fff; }
+.trip span { font-size: 9px; color: var(--muted-2); white-space: nowrap; }
+.trip b.is-bad { color: var(--bad); text-shadow: 0 0 12px rgba(255, 77, 103, 0.5); }
+
+/* =========================================================================
+   4. 面板通用
+   ========================================================================= */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+/* 青色左側強調條（配合參考 HUD 風格） */
+.panel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(46, 230, 255, 0.9), rgba(46, 230, 255, 0.10));
+  box-shadow: 0 0 14px rgba(46, 230, 255, 0.35);
+}
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px 7px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(90deg, rgba(46, 230, 255, 0.07), transparent 62%);
+}
+.panel-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.13em; color: #cfe9f8; white-space: nowrap; }
+.panel-note { font-size: 10px; color: var(--muted); letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-hint { font-size: 9.5px; color: var(--muted-2); letter-spacing: 0.03em; white-space: nowrap; }
+.spacer { flex: 1 1 auto; }
+.badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #bfe9ff;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(46, 230, 255, 0.28);
+  background: rgba(46, 230, 255, 0.09);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   5. 玩家列表
+   ========================================================================= */
+.table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 6px 12px;
+}
+.table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.table-wrap::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
+.table-wrap::-webkit-scrollbar-thumb { background: rgba(46, 230, 255, 0.22); border-radius: 4px; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+col.c-id { width: 5%; }
+col.c-name { width: 14%; }
+col.c-addr { width: 15%; }
+col.c-pos { width: 21%; }
+col.c-spd { width: 7%; }
+col.c-hp { width: 11%; }
+col.c-st { width: 8.5%; }
+col.c-onl { width: 9%; }
+col.c-idle { width: 9.5%; }
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 7px 8px;
+  background: #0b1524;
+  border-bottom: 1px solid rgba(64, 226, 255, 0.16);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+tbody td {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #dceaf6;
+  border-bottom: 1px solid rgba(64, 226, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tbody tr:hover td { background: rgba(46, 230, 255, 0.05); }
+tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
+
+.td-id { font-family: var(--mono); color: #9fd8ee; }
+.td-name { font-weight: 600; color: #fff; }
+.td-addr { font-family: var(--mono); font-size: 11px; color: #93b3cc; }
+.td-pos { font-family: var(--mono); color: #c9e6f5; letter-spacing: -0.01em; }
+.td-spd { font-family: var(--mono); color: #c9e6f5; }
+.dim { color: var(--muted-2); }
+.num-warn { color: var(--warn); font-family: var(--mono); }
+.num-bad { color: var(--bad); font-family: var(--mono); }
+.num-ok { color: var(--ok); font-family: var(--mono); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+.chip i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+.chip--walk { color: var(--ok); background: rgba(57, 242, 138, 0.10); border-color: rgba(57, 242, 138, 0.30); }
+.chip--car { color: var(--car); background: rgba(77, 163, 255, 0.10); border-color: rgba(77, 163, 255, 0.30); }
+.chip--dead { color: var(--bad); background: rgba(255, 77, 103, 0.12); border-color: rgba(255, 77, 103, 0.34); }
+.chip--air { color: var(--air); background: rgba(198, 107, 255, 0.10); border-color: rgba(198, 107, 255, 0.30); }
+.chip--idle { color: #8ea6bd; background: rgba(142, 166, 189, 0.10); border-color: rgba(142, 166, 189, 0.25); }
+
+.hp { display: flex; align-items: center; gap: 6px; }
+.hp-bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 5px;
+  min-width: 18px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.hp-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 3px;
+  background: var(--ok);
+  transition: width 0.18s linear;
+}
+.hp-bar i.mid { background: var(--warn); }
+.hp-bar i.low { background: var(--bad); }
+.hp-val { font-family: var(--mono); font-size: 11.5px; color: #dceaf6; min-width: 24px; text-align: right; flex: none; }
+
+/* 空狀態 */
+.empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+}
+.empty[hidden] { display: none; }
+.radar { position: relative; width: 54px; height: 54px; margin-bottom: 2px; }
+.radar::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+.radar span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(46, 230, 255, 0.35);
+  animation: radarWave 2.6s ease-out infinite;
+}
+.radar span:nth-child(2) { animation-delay: 0.85s; }
+.radar span:nth-child(3) { animation-delay: 1.7s; }
+.empty-t { font-size: 15px; letter-spacing: 0.14em; color: #cfe9f8; }
+.empty-s { font-size: 11px; letter-spacing: 0.03em; color: var(--muted-2); }
+
+/* =========================================================================
+   6. 小地圖 / 歷史曲線
+   ========================================================================= */
+.map-wrap { position: relative; flex: 1 1 auto; min-height: 76px; }
+#mapCanvas {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  width: calc(100% - 20px);
+  height: calc(100% - 10px);
+}
+.map-legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 12px 7px 14px;
+  border-top: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+.lg { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: #a9c6dd; white-space: nowrap; }
+.lg i { width: 7px; height: 7px; border-radius: 50%; background: #8ea6bd; flex: none; }
+.lg--walk i { background: var(--ok); box-shadow: 0 0 6px rgba(57, 242, 138, 0.7); }
+.lg--car i { background: var(--car); box-shadow: 0 0 6px rgba(77, 163, 255, 0.7); }
+.lg--dead i { background: var(--bad); box-shadow: 0 0 6px rgba(255, 77, 103, 0.7); }
+.lg--air i { background: var(--air); box-shadow: 0 0 6px rgba(198, 107, 255, 0.7); }
+.lg-note { font-size: 9.5px; color: var(--muted-2); letter-spacing: 0.02em; margin-left: auto; white-space: nowrap; }
+
+.chart-wrap { position: relative; flex: 1 1 auto; min-height: 76px; }
+#chartCanvas {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  width: calc(100% - 20px);
+  height: calc(100% - 12px);
+}
+
+/* =========================================================================
+   7. 事件記錄
+   ========================================================================= */
+.events-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 5px 8px 8px 12px;
+}
+.events-scroll::-webkit-scrollbar { width: 8px; }
+.events-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
+.events-scroll::-webkit-scrollbar-thumb { background: rgba(46, 230, 255, 0.22); border-radius: 4px; }
+
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ev {
+  display: grid;
+  grid-template-columns: 52px 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border-left: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.022);
+}
+.ev--new { animation: evIn 0.3s ease-out; }
+.ev-time { font-family: var(--mono); font-size: 10.5px; color: #8fb0c9; letter-spacing: 0.02em; }
+.ev-tag {
+  font-size: 10px;
+  text-align: center;
+  padding: 1px 0;
+  border-radius: 3px;
+  letter-spacing: 0.06em;
+  border: 1px solid transparent;
+}
+.ev-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ev-text { font-size: 11.5px; color: #e2f0fb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-addr { font-family: var(--mono); font-size: 9.5px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ev--join { border-left-color: rgba(57, 242, 138, 0.55); }
+.ev--join .ev-tag { color: var(--ok); background: rgba(57, 242, 138, 0.12); border-color: rgba(57, 242, 138, 0.30); }
+.ev--leave { border-left-color: rgba(255, 207, 61, 0.55); }
+.ev--leave .ev-tag { color: var(--warn); background: rgba(255, 207, 61, 0.12); border-color: rgba(255, 207, 61, 0.30); }
+.ev--reject { border-left-color: rgba(255, 77, 103, 0.6); }
+.ev--reject .ev-tag { color: var(--bad); background: rgba(255, 77, 103, 0.12); border-color: rgba(255, 77, 103, 0.32); }
+.ev--other { border-left-color: rgba(142, 166, 189, 0.45); }
+.ev--other .ev-tag { color: #8ea6bd; background: rgba(142, 166, 189, 0.12); border-color: rgba(142, 166, 189, 0.25); }
+
+.events-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 80px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: var(--muted-2);
+}
+.events-empty[hidden] { display: none; }
+
+/* =========================================================================
+   8. 動畫
+   ========================================================================= */
+@keyframes hudPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+@keyframes hudBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
+}
+@keyframes radarWave {
+  0% { transform: scale(0.35); opacity: 0.9; }
+  70% { opacity: 0.15; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes evIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* =========================================================================
+   9. 響應式（1280x800 為主；窄螢幕改為可捲動堆疊）
+   ========================================================================= */
+@media (max-width: 1420px) {
+  .panel-hint { display: none; }
+}
+@media (max-width: 1240px) {
+  .brand-sub { display: none; }
+  .meta.opt { display: none; }
+  .lg-note { font-size: 9px; }
+}
+@media (max-width: 1080px) {
+  body { overflow: auto; }
+  .app {
+    height: auto;
+    min-height: 100vh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    padding: 12px;
+    gap: 10px;
+  }
+  .topbar, .cards, .table-panel, .events-panel, .map-panel, .chart-panel {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  .topright { margin-left: 0; width: 100%; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); }
+  .table-panel { min-height: 320px; max-height: 460px; }
+  .map-panel { height: 300px; }
+  .chart-panel { height: 260px; }
+  .events-panel { min-height: 300px; max-height: 420px; }
+}
+@media (max-height: 700px) and (min-width: 1081px) {
+  .app { grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 0.92fr); }
+  .card-v > .mono { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ 1. 頂部狀態列 ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div class="brand-txt">
+        <h1>GTA6Coop <span class="thin">伺服器</span></h1>
+        <div class="brand-sub">SERVER STATUS · 即時監控面板</div>
+      </div>
+    </div>
+
+    <div class="topmeta">
+      <div class="meta">
+        <span class="meta-k">UDP 位址</span>
+        <span class="meta-v mono" id="udpAddr">—</span>
+      </div>
+      <div class="meta">
+        <span class="meta-k">監聽狀態</span>
+        <span class="meta-v mono" id="listenState">—</span>
+      </div>
+      <div class="meta opt">
+        <span class="meta-k">密碼</span>
+        <span class="meta-v mono" id="pwdState">—</span>
+      </div>
+    </div>
+
+    <div class="topright">
+      <div class="conn conn--wait" id="connCapsule" title="連線狀態">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-txt" id="connText">連線中…</span>
+      </div>
+      <div class="uptime">
+        <span class="uptime-k">執行時間</span>
+        <span class="uptime-v mono" id="uptime">—</span>
+      </div>
+      <div class="lastupd">最後更新：<span class="mono" id="lastUpdate">—</span></div>
+    </div>
+  </header>
+
+  <!-- ============ 2. 統計卡片列 ============ -->
+  <section class="cards" aria-label="統計數據">
+    <article class="card" id="cardPlayers">
+      <div class="card-k">線上玩家</div>
+      <div class="card-v"><span class="mono" id="cPlayers">—</span><span class="unit">人</span></div>
+      <div class="card-s" id="cPlayersSub">—</div>
+    </article>
+    <article class="card" id="cardHz">
+      <div class="card-k">快照頻率</div>
+      <div class="card-v"><span class="mono" id="cHz">—</span><span class="unit">Hz</span></div>
+      <div class="card-s" id="cHzSub">—</div>
+    </article>
+    <article class="card" id="cardPps">
+      <div class="card-k">封包速率 · 進 / 出</div>
+      <div class="card-v"><span class="mono" id="cPps">—</span><span class="unit">pps</span></div>
+      <div class="card-s" id="cPpsSub">—</div>
+    </article>
+    <article class="card" id="cardTraffic">
+      <div class="card-k">即時流量 · 進 / 出</div>
+      <div class="card-v"><span class="mono" id="cTraffic">—</span><span class="unit">KB/s</span></div>
+      <div class="card-s" id="cTrafficSub">—</div>
+    </article>
+    <article class="card" id="cardTotal">
+      <div class="card-k">累計封包 · 進 / 出</div>
+      <div class="card-v"><span class="mono" id="cTotalPkts">—</span></div>
+      <div class="card-s" id="cTotalSub">—</div>
+    </article>
+    <article class="card" id="cardErr">
+      <div class="card-k">錯誤 · 限流 · 拒絕</div>
+      <div class="card-triple">
+        <div class="trip"><b class="mono" id="cErrors">—</b><span>錯誤</span></div>
+        <div class="trip"><b class="mono" id="cRateLimited">—</b><span>限流</span></div>
+        <div class="trip"><b class="mono" id="cRejected">—</b><span>拒絕</span></div>
+      </div>
+      <div class="card-s" id="cErrSub">—</div>
+    </article>
+    <article class="card" id="cardProto">
+      <div class="card-k">協定 / 版本</div>
+      <div class="card-v card-v--sm"><span class="mono" id="cProto">—</span></div>
+      <div class="card-s" id="cProtoSub">—</div>
+    </article>
+  </section>
+
+  <!-- ============ 3. 玩家列表 ============ -->
+  <section class="panel table-panel" aria-label="玩家列表">
+    <div class="panel-head">
+      <span class="panel-title">玩家列表</span>
+      <span class="badge" id="playerCount">0 / —</span>
+      <span class="spacer"></span>
+      <span class="panel-hint">依 playerId 排序 · 以 playerId 為 key 增量更新</span>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <table id="playerTable">
+        <colgroup>
+          <col class="c-id" /><col class="c-name" /><col class="c-addr" /><col class="c-pos" />
+          <col class="c-spd" /><col class="c-hp" /><col class="c-st" /><col class="c-onl" /><col class="c-idle" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">暱稱</th>
+            <th scope="col">位址</th>
+            <th scope="col">座標 X / Y / Z</th>
+            <th scope="col">速度</th>
+            <th scope="col">血量</th>
+            <th scope="col">狀態</th>
+            <th scope="col">在線</th>
+            <th scope="col">最後封包</th>
+          </tr>
+        </thead>
+        <tbody id="playerBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="playersEmpty" hidden>
+      <div class="radar" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="empty-t">等待玩家加入…</div>
+      <div class="empty-s">伺服器已就緒，玩家連線後會即時出現在列表中</div>
+    </div>
+  </section>
+
+  <!-- ============ 6a. 事件記錄（右側縱欄，跨兩列） ============ -->
+  <section class="panel events-panel" aria-label="事件記錄">
+    <div class="panel-head">
+      <span class="panel-title">事件記錄</span>
+      <span class="badge" id="eventCount">0</span>
+      <span class="spacer"></span>
+      <span class="panel-hint">最新在上 · 上限 50 筆</span>
+    </div>
+    <div class="events-scroll" id="eventsScroll">
+      <div class="events-empty" id="eventsEmpty">尚無事件</div>
+      <ul class="events" id="eventsList"></ul>
+    </div>
+  </section>
+
+  <!-- ============ 4. 小地圖 ============ -->
+  <section class="panel map-panel" aria-label="小地圖">
+    <div class="panel-head">
+      <span class="panel-title">小地圖</span>
+      <span class="panel-note" id="mapNote">0 名玩家</span>
+      <span class="spacer"></span>
+      <span class="panel-hint">自動縮放 · 軌跡 30 點</span>
+    </div>
+    <div class="map-wrap" id="mapWrap"><canvas id="mapCanvas"></canvas></div>
+    <div class="map-legend">
+      <span class="lg lg--walk"><i></i>步行</span>
+      <span class="lg lg--car"><i></i>車上</span>
+      <span class="lg lg--dead"><i></i>死亡</span>
+      <span class="lg lg--air"><i></i>空中</span>
+      <span class="lg-note">0°=北（+Y 畫面向上）· 順時針 · 90°=東（+X）</span>
+    </div>
+  </section>
+
+  <!-- ============ 5. 歷史曲線 ============ -->
+  <section class="panel chart-panel" aria-label="歷史曲線">
+    <div class="panel-head">
+      <span class="panel-title">歷史曲線</span>
+      <span class="panel-note">最近 60 秒 · 約 1 秒取樣</span>
+      <span class="spacer"></span>
+      <span class="panel-hint">左軸 玩家數 · 右軸 封包/秒</span>
+    </div>
+    <div class="chart-wrap" id="chartWrap"><canvas id="chartCanvas"></canvas></div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =======================================================================
+   * 0. 常數與純函式工具（所有資料都當成「可能缺」，缺就顯示 —）
+   * ===================================================================== */
+  var DASH = '—';
+  var MONO = 'ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace';
+  var SANS = '"Segoe UI", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif';
+
+  var TRAIL_MAX = 30;            // 每位玩家保留最近 30 個位置
+  var TRAIL_MIN_STEP = 0.75;     // 移動小於 0.75 m 不記點
+  var TRAIL_RESET_DIST = 400;    // 瞬移（> 400 m）就重開軌跡，避免整條直線
+  var EVENT_MAX = 50;            // 事件記錄上限
+
+  var MAP_PAD = 22;              // 小地圖內留白（px）
+  var MAP_MIN_SPAN = 160;        // 最小可見世界範圍（m）：單人時不會被撐滿
+  var GRID_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];
+
+  var COL = {
+    ok: '#39f28a',
+    warn: '#ffcf3d',
+    bad: '#ff4d67',
+    accent: '#2ee6ff',
+    car: '#4da3ff',
+    air: '#c66bff',
+    muted: '#7d92ad',
+    muted2: '#54677e',
+    grid: 'rgba(70, 190, 225, 0.13)',
+    gridStrong: 'rgba(70, 205, 240, 0.26)',
+    axis: 'rgba(64, 226, 255, 0.16)',
+    plotBg: 'rgba(4, 9, 17, 0.92)'
+  };
+
+  var KIND_LABEL = { join: '加入', leave: '離開', reject: '拒絕' };
+
+  /* 缺值 helper：null / undefined / '' 都回退；其他原樣回傳 */
+  function n(v, fallback) {
+    if (v === null || v === undefined || v === '') return fallback;
+    return v;
+  }
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var x = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(x) ? x : null;
+  }
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function arr(v) { return Array.isArray(v) ? v : []; }
+  function p2(v) { return String(v).padStart(2, '0'); }
+
+  function fmtInt(v) {
+    var x = num(v);
+    if (x === null) return DASH;
+    var neg = x < 0;
+    var s = String(Math.round(Math.abs(x)));
+    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + s;
+  }
+  function fmtFixed(v, d) {
+    var x = num(v);
+    return x === null ? DASH : x.toFixed(d);
+  }
+  /* ms -> hh:mm:ss */
+  function fmtHMS(ms) {
+    var x = num(ms);
+    if (x === null || x < 0) return DASH;
+    var total = Math.floor(x / 1000);
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    return p2(h) + ':' + p2(m) + ':' + p2(s);
+  }
+  /* epoch ms -> hh:mm:ss（本機時區） */
+  function fmtClock(ms) {
+    var x = num(ms);
+    if (x === null) return DASH;
+    var d = new Date(x);
+    if (isNaN(d.getTime())) return DASH;
+    return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+  }
+  function fmtIdle(v) {
+    var x = num(v);
+    if (x === null) return DASH;
+    if (x < 1000) return Math.round(x) + ' ms';
+    return (x / 1000).toFixed(1) + ' s';
+  }
+  function fmtKB(bps) {
+    var x = num(bps);
+    if (x === null) return DASH;
+    var kb = x / 1024;
+    if (kb >= 100) return fmtInt(kb);
+    if (kb >= 10) return kb.toFixed(1);
+    return kb.toFixed(2);
+  }
+  function fmtBytes(v) {
+    var x = num(v);
+    if (x === null) return DASH;
+    if (x < 1024) return Math.round(x) + ' B';
+    if (x < 1048576) return (x / 1024).toFixed(1) + ' KB';
+    if (x < 1073741824) return (x / 1048576).toFixed(1) + ' MB';
+    return (x / 1073741824).toFixed(2) + ' GB';
+  }
+  function fmtGridMeters(step) {
+    return step >= 1000 ? fmtInt(step) + ' m（' + (step / 1000) + ' km）' : fmtInt(step) + ' m';
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var mag = Math.pow(10, Math.floor(Math.log10(v)));
+    var norm = v / mag;
+    var mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+    return mult * mag;
+  }
+
+  /* DOM 小工具：只在內容/類別真的變化時才寫入，避免閃爍 */
+  function setText(node, txt) {
+    if (!node) return;
+    var s = String(txt);
+    if (node.textContent !== s) node.textContent = s;
+  }
+  function setClass(node, cls, on) {
+    if (!node || !node.classList) return;
+    var has = node.classList.contains(cls);
+    if (on && !has) node.classList.add(cls);
+    else if (!on && has) node.classList.remove(cls);
+  }
+  function setAttr(node, name, val) {
+    if (!node) return;
+    var v = String(val);
+    if (node.getAttribute(name) !== v) node.setAttribute(name, v);
+  }
+  function safe(fn, label) {
+    try { fn(); } catch (e) {
+      if (label && typeof console !== 'undefined' && console.warn) console.warn('[panel] ' + label + ' 失敗：', e);
+    }
+  }
+
+  /* =======================================================================
+   * 1. DOM 參照
+   * ===================================================================== */
+  var doc = document;
+  function byId(id) { return doc.getElementById(id); }
+
+  var el = {
+    udpAddr: byId('udpAddr'),
+    listenState: byId('listenState'),
+    pwdState: byId('pwdState'),
+    connCapsule: byId('connCapsule'),
+    connText: byId('connText'),
+    uptime: byId('uptime'),
+    lastUpdate: byId('lastUpdate'),
+
+    cardPlayers: byId('cardPlayers'),
+    cardErr: byId('cardErr'),
+    cPlayers: byId('cPlayers'),
+    cPlayersSub: byId('cPlayersSub'),
+    cHz: byId('cHz'),
+    cHzSub: byId('cHzSub'),
+    cPps: byId('cPps'),
+    cPpsSub: byId('cPpsSub'),
+    cTraffic: byId('cTraffic'),
+    cTrafficSub: byId('cTrafficSub'),
+    cTotalPkts: byId('cTotalPkts'),
+    cTotalSub: byId('cTotalSub'),
+    cErrors: byId('cErrors'),
+    cRateLimited: byId('cRateLimited'),
+    cRejected: byId('cRejected'),
+    cErrSub: byId('cErrSub'),
+    cProto: byId('cProto'),
+    cProtoSub: byId('cProtoSub'),
+
+    playerTable: byId('playerTable'),
+    playerBody: byId('playerBody'),
+    tableWrap: byId('tableWrap'),
+    playersEmpty: byId('playersEmpty'),
+    playerCount: byId('playerCount'),
+
+    mapCanvas: byId('mapCanvas'),
+    mapWrap: byId('mapWrap'),
+    mapNote: byId('mapNote'),
+    chartCanvas: byId('chartCanvas'),
+    chartWrap: byId('chartWrap'),
+
+    eventsList: byId('eventsList'),
+    eventsScroll: byId('eventsScroll'),
+    eventsEmpty: byId('eventsEmpty'),
+    eventCount: byId('eventCount')
+  };
+
+  /* =======================================================================
+   * 2. 執行期狀態
+   * ===================================================================== */
+  var latest = null;           // 最後一份 /api/state
+  var latestAt = 0;            // 收到資料的本機時間
+  var uptimeBaseMs = null;     // 上次回報的 uptimeMs
+  var uptimeRef = 0;           // 對應的 performance.now()
+  var trails = new Map();      // playerKey -> [{x,y}, ...]（最多 30）
+  var rowPool = new Map();     // playerKey -> row refs（以 playerId 為 key）
+  var evPool = new Map();      // eventKey -> li 節點參照
+  var timeoutMs = 6000;
+
+  /* =======================================================================
+   * 3. 連線引擎：SSE 優先，失敗改 1 秒輪詢，每 5 秒嘗試恢復 SSE
+   * ===================================================================== */
+  var TOKEN = '';
+  try {
+    TOKEN = new URLSearchParams(location.search).get('token') || '';
+  } catch (e) { TOKEN = ''; }
+  var QS = TOKEN ? '?token=' + encodeURIComponent(TOKEN) : '';
+  var EVENTS_URL = '/events' + QS;
+  var STATE_URL = '/api/state' + QS;
+
+  var mode = 'idle';           // idle | reconnect | live | poll
+  var es = null;
+  var pollTimer = 0;
+  var recoverTimer = 0;
+  var lastRecvAt = 0;
+  var pollFailures = 0;
+
+  function capsuleTitle() {
+    var where = mode === 'live' ? 'SSE（/events）'
+      : mode === 'poll' ? 'HTTP 輪詢（每 1 秒 /api/state）'
+      : '尚未取得資料';
+    var t = '傳輸：' + where + (TOKEN ? ' · token 已附加' : ' · 無 token');
+    if (pollFailures > 0) t += ' · 連續失敗 ' + pollFailures + ' 次';
+    return t;
+  }
+  function updateCapsule() {
+    var cap = el.connCapsule, txt = el.connText;
+    if (!cap || !txt) return;
+    setClass(cap, 'conn--live', mode === 'live');
+    setClass(cap, 'conn--poll', mode === 'poll');
+    setClass(cap, 'conn--wait', mode === 'idle' || mode === 'reconnect');
+    setClass(cap, 'conn--bad', mode === 'poll' && pollFailures >= 3);
+    var label = mode === 'live' ? 'SSE 已連線'
+      : mode === 'poll' ? '輪詢模式'
+      : mode === 'reconnect' ? '重新連線中'
+      : '連線中…';
+    setText(txt, label);
+    setAttr(cap, 'title', capsuleTitle());
+  }
+  function setMode(m) {
+    if (mode === m) { updateCapsule(); return; }
+    mode = m;
+    updateCapsule();
+  }
+
+  function closeSSE() {
+    if (es) {
+      try { es.close(); } catch (e) { /* ignore */ }
+      es = null;
+    }
+  }
+  function stopPoll() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
+  }
+  function stopRecover() {
+    if (recoverTimer) { clearInterval(recoverTimer); recoverTimer = 0; }
+  }
+
+  function onSSEOpen() {
+    lastRecvAt = Date.now();
+    pollFailures = 0;
+    setMode('live');
+    stopPoll();
+    stopRecover();
+  }
+  function onSSEMessage(evt) {
+    try {
+      lastRecvAt = Date.now();
+      var data = JSON.parse(evt && evt.data ? evt.data : 'null');
+      if (mode !== 'live') {
+        setMode('live');
+        stopPoll();
+        stopRecover();
+      }
+      applyState(data);
+    } catch (e) {
+      /* 單一壞封包不影響面板 */
+    }
+  }
+  function onSSEError() {
+    closeSSE();
+    startPolling();
+    startRecovery();
+  }
+
+  function onPollData(data) {
+    pollFailures = 0;
+    applyState(data);
+    updateCapsule();
+  }
+  function onPollFail(err) {
+    pollFailures++;
+    updateCapsule();
+    if (mode === 'poll' && pollFailures >= 3) {
+      /* 持續失敗：保持顯示「輪詢模式」，膠囊轉紅並保留失敗次數於 tooltip */
+      setAttr(el.connCapsule, 'title', capsuleTitle());
+    }
+  }
+
+  function pollOnce() {
+    try {
+      if (typeof fetch !== 'function') return;
+      var ctrl = null;
+      if (typeof AbortController === 'function') {
+        ctrl = new AbortController();
+        setTimeout(function () { try { ctrl.abort(); } catch (e) { /* ignore */ } }, 4000);
+      }
+      var opts = {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      };
+      if (ctrl) opts.signal = ctrl.signal;
+      fetch(STATE_URL, opts)
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+          return res.json();
+        })
+        .then(function (data) { safe(function () { onPollData(data); }, 'poll'); })
+        .catch(function (err) { safe(function () { onPollFail(err); }, 'poll'); });
+    } catch (e) {
+      onPollFail(e);
+    }
+  }
+  function startPolling() {
+    setMode('poll');
+    if (!pollTimer) {
+      pollTimer = setInterval(function () { safe(pollOnce, 'poll'); }, 1000);
+      safe(pollOnce, 'poll');
+    }
+  }
+  function startRecovery() {
+    if (!recoverTimer) {
+      recoverTimer = setInterval(function () { safe(function () { openSSE(true); }, 'recover'); }, 5000);
+    }
+  }
+
+  function openSSE(silent) {
+    closeSSE();
+    if (typeof EventSource !== 'function') {
+      if (!silent) startPolling();
+      return;
+    }
+    if (!silent) setMode('reconnect');
+    var source;
+    try {
+      source = new EventSource(EVENTS_URL);
+    } catch (e) {
+      if (!silent) startPolling();
+      return;
+    }
+    es = source;
+    source.addEventListener('open', function () {
+      if (es === source) safe(onSSEOpen, 'sse-open');
+    });
+    source.addEventListener('state', function (evt) {
+      if (es === source) safe(function () { onSSEMessage(evt); }, 'sse-state');
+    });
+    /* 若伺服器以預設事件送出，onmessage 也接得住 */
+    source.addEventListener('message', function (evt) {
+      if (es === source) safe(function () { onSSEMessage(evt); }, 'sse-msg');
+    });
+    source.addEventListener('error', function () {
+      if (es === source) safe(onSSEError, 'sse-error');
+    });
+  }
+
+  /* =======================================================================
+   * 4. 套用狀態 → 各區塊重繪
+   * ===================================================================== */
+  function applyState(data) {
+    try {
+      if (!isObj(data)) return;
+      latest = data;
+      latestAt = Date.now();
+      var nowMs = num(data.now);
+      setText(el.lastUpdate, fmtClock(nowMs !== null ? nowMs : Date.now()));
+      refreshUptimeBase(data);
+      renderAll(data);
+    } catch (e) {
+      /* 面板永不以例外中斷 */
+    }
+  }
+  function refreshUptimeBase(data) {
+    var srv = isObj(data.server) ? data.server : {};
+    var up = num(srv.uptimeMs);
+    if (up === null) {
+      var started = num(srv.startedAt);
+      var nowMs = num(data.now);
+      if (started !== null && nowMs !== null) up = Math.max(0, nowMs - started);
+    }
+    if (up === null || up < 0) { uptimeBaseMs = null; return; }
+    uptimeBaseMs = up;
+    uptimeRef = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    timeoutMs = num(srv.timeoutMs) !== null ? num(srv.timeoutMs) : timeoutMs;
+  }
+  function uptimeTick() {
+    if (uptimeBaseMs === null) { setText(el.uptime, DASH); return; }
+    var t = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    setText(el.uptime, fmtHMS(uptimeBaseMs + Math.max(0, t - uptimeRef)));
+  }
+
+  function renderAll(data) {
+    safe(function () { renderHeader(data); }, 'header');
+    safe(function () { renderCards(data); }, 'cards');
+    safe(function () { renderPlayers(data); }, 'players');
+    safe(function () { updateTrails(arr(data.players)); }, 'trails');
+    safe(function () { renderEvents(data.events); }, 'events');
+    safe(scheduleDraw, 'draw');
+  }
+
+  /* ---------------------------------------------------------------- 頂部 */
+  function renderHeader(data) {
+    var srv = isObj(data.server) ? data.server : {};
+    var bind = n(srv.bind, null);
+    var port = num(srv.port);
+    var udp = (bind !== null || port !== null)
+      ? (bind !== null ? String(bind) : DASH) + ':' + (port !== null ? String(Math.round(port)) : DASH)
+      : DASH;
+    setText(el.udpAddr, udp);
+    setAttr(el.udpAddr, 'title', 'UDP 遊戲埠' + (port !== null ? ' ' + Math.round(port) : ''));
+
+    var listening = srv.listening;
+    setText(el.listenState, listening === true ? 'LISTENING' : listening === false ? 'OFFLINE' : DASH);
+    setClass(el.listenState, 'is-ok', listening === true);
+    setClass(el.listenState, 'is-bad', listening === false);
+
+    var pwd = srv.password;
+    setText(el.pwdState, pwd === true ? '已啟用' : pwd === false ? '關閉' : DASH);
+    setClass(el.pwdState, 'is-ok', pwd === true);
+  }
+
+  /* ---------------------------------------------------------------- 卡片 */
+  function renderCards(data) {
+    var srv = isObj(data.server) ? data.server : {};
+    var st = isObj(data.stats) ? data.stats : {};
+    var players = arr(data.players);
+    var maxP = num(srv.maxPlayers);
+
+    setText(el.cPlayers, players.length + ' / ' + (maxP !== null ? fmtInt(maxP) : DASH));
+    setText(el.cPlayersSub, maxP !== null
+      ? '空位 ' + Math.max(0, Math.round(maxP) - players.length) + ' · 上限 ' + fmtInt(maxP)
+      : '玩家數（上限未知）');
+    setClass(el.cardPlayers, 'card--ok', players.length > 0);
+
+    var hz = num(srv.hz);
+    setText(el.cHz, hz !== null ? fmtFixed(hz, 0) : DASH);
+    setText(el.cHzSub, hz !== null && hz > 0
+      ? '每 ' + Math.round(1000 / hz) + ' ms · tick ' + fmtInt(srv.tick)
+      : '快照頻率（hz）');
+
+    var ppsIn = num(st.ppsIn), ppsOut = num(st.ppsOut);
+    setText(el.cPps, (ppsIn !== null ? ppsIn.toFixed(1) : DASH) + ' / ' + (ppsOut !== null ? ppsOut.toFixed(1) : DASH));
+    setText(el.cPpsSub, '進 ' + fmtInt(st.packetsIn) + ' 包 · 出 ' + fmtInt(st.packetsOut) + ' 包');
+
+    var bIn = num(st.bytesPerSecIn), bOut = num(st.bytesPerSecOut);
+    setText(el.cTraffic, fmtKB(bIn) + ' / ' + fmtKB(bOut));
+    setText(el.cTrafficSub, '原始 ' + fmtInt(bIn) + ' / ' + fmtInt(bOut) + ' B/s');
+
+    setText(el.cTotalPkts, fmtInt(st.packetsIn) + ' / ' + fmtInt(st.packetsOut));
+    setText(el.cTotalSub, '累計流量 ' + fmtBytes(st.bytesIn) + ' / ' + fmtBytes(st.bytesOut));
+
+    var errs = num(st.errors), rate = num(st.rateLimited), rej = num(st.rejected);
+    setText(el.cErrors, errs !== null ? fmtInt(errs) : DASH);
+    setText(el.cRateLimited, rate !== null ? fmtInt(rate) : DASH);
+    setText(el.cRejected, rej !== null ? fmtInt(rej) : DASH);
+    setClass(el.cErrors, 'is-bad', errs !== null && errs > 0);
+    setClass(el.cRateLimited, 'is-bad', rate !== null && rate > 0);
+    setClass(el.cRejected, 'is-bad', rej !== null && rej > 0);
+    var anyBad = (errs !== null && errs > 0) || (rate !== null && rate > 0) || (rej !== null && rej > 0);
+    setClass(el.cardErr, 'card--bad', anyBad);
+    setText(el.cErrSub, '壞包 ' + fmtInt(st.malformed) + ' · 過期 ' + fmtInt(st.staleStates) + ' · 無效 ' + fmtInt(st.invalidState));
+
+    var ver = num(srv.version);
+    var pv = n(srv.pluginVersion, null);
+    setText(el.cProto, 'v' + (ver !== null ? fmtFixed(ver, 0) : DASH) + ' · ' + (pv !== null ? String(pv) : DASH));
+    setText(el.cProtoSub, 'session ' + (n(srv.sessionId, null) !== null ? String(srv.sessionId) : DASH)
+      + ' · timeout ' + (num(srv.timeoutMs) !== null ? fmtInt(srv.timeoutMs) + ' ms' : DASH));
+  }
+
+  /* ------------------------------------------------------- 玩家列表（增量） */
+  function playerKey(p, i) {
+    if (!isObj(p)) return 'idx:' + i;
+    var id = num(p.playerId);
+    if (id !== null) return 'id:' + Math.round(id);
+    if (n(p.address, null) !== null) return 'addr:' + String(p.address);
+    return 'idx:' + i;
+  }
+  function statusOf(p) {
+    var fl = num(p ? p.flags : null);
+    var flags = fl !== null ? (Math.round(fl) & 0xff) : null;
+    var dead = (p && p.dead === true) || (flags !== null && (flags & 2) !== 0);
+    var car = (p && p.inVehicle === true) || (flags !== null && (flags & 1) !== 0);
+    var air = flags !== null && (flags & 8) !== 0;
+    var walk = flags !== null && (flags & 4) !== 0;
+    if (dead) return { label: '死亡', cls: 'dead' };
+    if (car) return { label: '車上', cls: 'car' };
+    if (air) return { label: '空中', cls: 'air' };
+    if (walk) return { label: '步行', cls: 'walk' };
+    if (p && p.hasState === false) return { label: '未回報', cls: 'idle' };
+    return { label: '待命', cls: 'idle' };
+  }
+  function playerColor(p) {
+    var st = statusOf(p);
+    if (st.cls === 'dead') return COL.bad;
+    if (st.cls === 'car') return COL.car;
+    if (st.cls === 'air') return COL.air;
+    if (st.cls === 'walk') return COL.ok;
+    if (st.cls === 'idle' && p && p.hasState === false) return COL.muted;
+    return COL.accent;
+  }
+
+  function createRow() {
+    var tr = doc.createElement('tr');
+    var cells = {};
+
+    function plain(cls) {
+      var td = doc.createElement('td');
+      var sp = doc.createElement('span');
+      sp.className = cls;
+      td.appendChild(sp);
+      tr.appendChild(td);
+      return { td: td, sp: sp };
+    }
+
+    cells.id = plain('td-id');
+    cells.name = plain('td-name');
+    cells.addr = plain('td-addr');
+    cells.pos = plain('td-pos');
+    cells.spd = plain('td-spd');
+
+    /* 血量：數值 + 迷你血條 */
+    var tdHp = doc.createElement('td');
+    var hp = doc.createElement('div');
+    hp.className = 'hp';
+    var bar = doc.createElement('span');
+    bar.className = 'hp-bar';
+    var fill = doc.createElement('i');
+    bar.appendChild(fill);
+    var hpVal = doc.createElement('b');
+    hpVal.className = 'hp-val';
+    hp.appendChild(bar);
+    hp.appendChild(hpVal);
+    tdHp.appendChild(hp);
+    tr.appendChild(tdHp);
+    cells.hp = { td: tdHp, bar: bar, fill: fill, val: hpVal };
+
+    /* 狀態：彩色膠囊 */
+    var tdSt = doc.createElement('td');
+    var chip = doc.createElement('span');
+    chip.className = 'chip chip--idle';
+    var dot = doc.createElement('i');
+    chip.appendChild(dot);
+    var chipTxt = doc.createElement('span');
+    chip.appendChild(chipTxt);
+    tdSt.appendChild(chip);
+    tr.appendChild(tdSt);
+    cells.st = { td: tdSt, chip: chip, txt: chipTxt };
+
+    cells.onl = plain('td-idle');
+    cells.idle = plain('td-idle');
+    return { tr: tr, cells: cells };
+  }
+
+  function updateRow(row, p, srv) {
+    var c = row.cells;
+    var idv = num(p.playerId);
+    setText(c.id.sp, idv !== null ? String(Math.round(idv)) : DASH);
+    setText(c.name.sp, n(p.name, null) !== null ? String(p.name) : DASH);
+    setAttr(c.name.sp, 'title', n(p.name, null) !== null ? String(p.name) : DASH);
+    setText(c.addr.sp, n(p.address, null) !== null ? String(p.address) : DASH);
+    var addrTitle = (idv !== null ? '#' + Math.round(idv) : '#?') + ' ' + (n(p.address, null) !== null ? String(p.address) : DASH);
+    setAttr(c.addr.sp, 'title', addrTitle);
+
+    var x = num(p.x), y = num(p.y), z = num(p.z);
+    setText(c.pos.sp, (x !== null ? x.toFixed(1) : DASH) + ' / '
+      + (y !== null ? y.toFixed(1) : DASH) + ' / '
+      + (z !== null ? z.toFixed(1) : DASH));
+
+    var spd = num(p.speed);
+    setText(c.spd.sp, spd !== null ? spd.toFixed(1) : DASH);
+    setClass(c.spd.sp, 'dim', spd === null);
+
+    /* 血量 */
+    var hp = num(p.health);
+    if (hp === null || (p.hasState === false && hp === null)) {
+      setText(c.hp.val, DASH);
+      c.hp.fill.style.width = '0%';
+      setClass(c.hp.fill, 'mid', false);
+      setClass(c.hp.fill, 'low', false);
+    } else {
+      var pct = Math.max(0, Math.min(100, hp));
+      c.hp.fill.style.width = pct.toFixed(1) + '%';
+      setClass(c.hp.fill, 'mid', pct < 60 && pct >= 30);
+      setClass(c.hp.fill, 'low', pct < 30);
+      setText(c.hp.val, String(Math.round(hp)));
+    }
+
+    /* 狀態 chip */
+    var st = statusOf(p);
+    setText(c.st.txt, st.label);
+    setClass(c.st.chip, 'chip--walk', st.cls === 'walk');
+    setClass(c.st.chip, 'chip--car', st.cls === 'car');
+    setClass(c.st.chip, 'chip--dead', st.cls === 'dead');
+    setClass(c.st.chip, 'chip--air', st.cls === 'air');
+    setClass(c.st.chip, 'chip--idle', st.cls === 'idle');
+    setAttr(c.st.chip, 'title', 'flags ' + (num(p.flags) !== null ? '0x' + (Math.round(num(p.flags)) & 0xff).toString(16) : DASH));
+
+    /* 在線時間 */
+    var onlineSec = num(p.onlineSec);
+    var nowMs = num(latest && latest.now);
+    if (onlineSec !== null) {
+      setText(c.onl.sp, fmtHMS(onlineSec * 1000));
+    } else {
+      var joined = num(p.joinedAt);
+      setText(c.onl.sp, (joined !== null && nowMs !== null) ? fmtHMS(Math.max(0, nowMs - joined)) : DASH);
+    }
+
+    /* 最後封包（idleMs）：越接近 timeoutMs 越紅 */
+    var idle = num(p.idleMs);
+    setText(c.idle.sp, fmtIdle(idle));
+    var to = num(srv && srv.timeoutMs);
+    var limit = to !== null && to > 0 ? to : timeoutMs;
+    setClass(c.idle.sp, 'num-warn', idle !== null && idle > limit * 0.5 && idle <= limit * 0.9);
+    setClass(c.idle.sp, 'num-bad', idle !== null && idle > limit * 0.9);
+
+    /* 死亡列淡紅底；其餘維持正常 */
+    setClass(row.tr, 'is-dead', st.cls === 'dead');
+  }
+
+  function renderPlayers(data) {
+    var body = el.playerBody;
+    if (!body) return;
+    var rawList = arr(data.players);
+    /* 只把物件元素當玩家；陣列裡的 null / 非物件直接略過（不製造空列） */
+    var list = [];
+    for (var r = 0; r < rawList.length; r++) {
+      if (isObj(rawList[r])) list.push(rawList[r]);
+    }
+    var srv = isObj(data.server) ? data.server : {};
+    var maxP = num(srv.maxPlayers);
+
+    setText(el.playerCount, list.length + ' / ' + (maxP !== null ? fmtInt(maxP) : DASH));
+
+    var empty = list.length === 0;
+    if (el.playersEmpty) el.playersEmpty.hidden = !empty;
+    if (el.tableWrap) el.tableWrap.hidden = empty;
+
+    if (empty) {
+      rowPool.forEach(function (row) { if (row.tr.parentNode) row.tr.parentNode.removeChild(row.tr); });
+      rowPool.clear();
+      return;
+    }
+
+    /* 依 playerId 穩定排序，避免列跳動 */
+    var items = [];
+    for (var i = 0; i < list.length; i++) {
+      var p = isObj(list[i]) ? list[i] : {};
+      var idv = num(p.playerId);
+      items.push({ p: p, key: playerKey(p, i), order: idv !== null ? idv : 1e9 + i });
+    }
+    items.sort(function (a, b) { return a.order - b.order; });
+
+    var seen = new Set();
+    var cursor = body.firstElementChild;
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      seen.add(it.key);
+      var row = rowPool.get(it.key);
+      if (!row) {
+        row = createRow();
+        rowPool.set(it.key, row);
+      }
+      updateRow(row, it.p, srv);
+      /* 只做必要的插入/搬移，避免整表重建造成閃爍 */
+      if (row.tr !== cursor) {
+        body.insertBefore(row.tr, cursor);
+      } else {
+        cursor = cursor.nextElementSibling;
+      }
+    }
+    /* 移除多餘的列 */
+    while (cursor) {
+      var nx = cursor.nextElementSibling;
+      body.removeChild(cursor);
+      cursor = nx;
+    }
+    var stale = [];
+    rowPool.forEach(function (rowRef, key) { if (!seen.has(key)) stale.push(key); });
+    for (var s = 0; s < stale.length; s++) {
+      var dead = rowPool.get(stale[s]);
+      if (dead && dead.tr.parentNode) dead.tr.parentNode.removeChild(dead.tr);
+      rowPool.delete(stale[s]);
+    }
+  }
+
+  /* ------------------------------------------------------------ 事件記錄 */
+  function normEvents(raw) {
+    var out = [];
+    var list = arr(raw);
+    for (var i = 0; i < list.length; i++) {
+      var ev = isObj(list[i]) ? list[i] : null;
+      if (!ev) continue;
+      var seq = num(ev.seq);
+      var t = num(ev.t);
+      var kind = String(n(ev.kind, '?'));
+      var pidv = num(ev.playerId);
+      var key = seq !== null
+        ? 's' + seq
+        : 't' + (t !== null ? t : '?') + '|' + kind + '|' + (pidv !== null ? pidv : '?') + '|'
+          + String(n(ev.address, '?')) + '|' + String(n(ev.text, '')) + '|' + i;
+      out.push({
+        ev: ev,
+        key: key,
+        order: seq !== null ? seq : (t !== null ? t : 0)
+      });
+    }
+    out.sort(function (a, b) { return b.order - a.order; });  /* 最新在上 */
+    return out;
+  }
+
+  function createEventNode(item) {
+    var ev = item.ev;
+    var kind = String(n(ev.kind, ''));
+    var kindCls = (kind === 'join' || kind === 'leave' || kind === 'reject') ? kind : 'other';
+
+    var li = doc.createElement('li');
+    li.className = 'ev ev--' + kindCls + ' ev--new';
+    li.setAttribute('data-key', item.key);
+
+    var time = doc.createElement('span');
+    time.className = 'ev-time';
+    time.textContent = fmtClock(num(ev.t));
+
+    var tag = doc.createElement('span');
+    tag.className = 'ev-tag';
+    tag.textContent = KIND_LABEL[kind] || '事件';
+    var reason = n(ev.reason, null);
+    tag.title = reason !== null ? 'reason: ' + String(reason) : 'kind: ' + (kind || '?');
+
+    var bodyEl = doc.createElement('div');
+    bodyEl.className = 'ev-body';
+
+    var txt = doc.createElement('span');
+    txt.className = 'ev-text';
+    var textVal = n(ev.text, null);
+    if (textVal !== null) {
+      txt.textContent = String(textVal);
+    } else {
+      var nameVal = n(ev.name, null);
+      var pidv = num(ev.playerId);
+      txt.textContent = (nameVal !== null ? String(nameVal) : (pidv !== null ? '#' + Math.round(pidv) : '玩家'))
+        + ' ' + (KIND_LABEL[kind] || '');
+    }
+
+    var addr = doc.createElement('span');
+    addr.className = 'ev-addr';
+    addr.textContent = n(ev.address, null) !== null ? String(ev.address) : DASH;
+
+    bodyEl.appendChild(txt);
+    bodyEl.appendChild(addr);
+    li.appendChild(time);
+    li.appendChild(tag);
+    li.appendChild(bodyEl);
+
+    setTimeout(function () {
+      try { li.classList.remove('ev--new'); } catch (e) { /* ignore */ }
+    }, 420);
+
+    return li;
+  }
+
+  function renderEvents(raw) {
+    var listEl = el.eventsList;
+    if (!listEl) return;
+    var items = normEvents(raw);
+
+    if (!items.length) {
+      while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+      evPool.clear();
+      setText(el.eventCount, '0');
+      if (el.eventsEmpty) el.eventsEmpty.hidden = false;
+      return;
+    }
+    if (el.eventsEmpty) el.eventsEmpty.hidden = true;
+
+    var keep = items.slice(0, EVENT_MAX);
+    var scroller = el.eventsScroll;
+    var atTop = !scroller || scroller.scrollTop <= 4;
+    var prevHeight = listEl.scrollHeight;
+
+    var cursor = listEl.firstElementChild;
+    for (var i = 0; i < keep.length; i++) {
+      var it = keep[i];
+      var node = evPool.get(it.key);
+      if (!node) {
+        node = createEventNode(it);
+        evPool.set(it.key, node);
+      }
+      if (node !== cursor) {
+        listEl.insertBefore(node, cursor);
+      } else {
+        cursor = cursor.nextElementSibling;
+      }
+    }
+    while (cursor) {
+      var nx = cursor.nextElementSibling;
+      listEl.removeChild(cursor);
+      cursor = nx;
+    }
+
+    var active = new Set();
+    for (var a = 0; a < keep.length; a++) active.add(keep[a].key);
+    var dead = [];
+    evPool.forEach(function (node2, key) { if (!active.has(key)) dead.push(key); });
+    for (var d = 0; d < dead.length; d++) evPool.delete(dead[d]);
+
+    setText(el.eventCount, String(keep.length));
+
+    if (scroller) {
+      if (atTop) scroller.scrollTop = 0;
+      else scroller.scrollTop += Math.max(0, listEl.scrollHeight - prevHeight);
+    }
+  }
+
+  /* ------------------------------------------------------------- 軌跡資料 */
+  function updateTrails(playerList) {
+    var alive = new Set();
+    for (var i = 0; i < playerList.length; i++) {
+      var p = isObj(playerList[i]) ? playerList[i] : {};
+      var key = playerKey(p, i);
+      alive.add(key);
+      var x = num(p.x), y = num(p.y);
+      if (x === null || y === null) continue;
+      var trail = trails.get(key);
+      if (!trail) { trail = []; trails.set(key, trail); }
+      var last = trail.length ? trail[trail.length - 1] : null;
+      if (last) {
+        var d = Math.hypot(x - last.x, y - last.y);
+        if (d > TRAIL_RESET_DIST) trail.length = 0;   /* 瞬移：重開軌跡 */
+        else if (d < TRAIL_MIN_STEP) continue;        /* 幾乎沒動：不記錄 */
+      }
+      trail.push({ x: x, y: y });
+      while (trail.length > TRAIL_MAX) trail.shift();
+    }
+    var gone = [];
+    trails.forEach(function (v, k) { if (!alive.has(k)) gone.push(k); });
+    for (var g = 0; g < gone.length; g++) trails.delete(gone[g]);
+  }
+
+  /* =======================================================================
+   * 5. Canvas 工具
+   * ===================================================================== */
+  var rafPending = 0;
+  function scheduleDraw() {
+    if (rafPending) return;
+    var raf = (typeof requestAnimationFrame === 'function')
+      ? requestAnimationFrame
+      : function (fn) { return setTimeout(fn, 16); };
+    rafPending = raf(function () {
+      rafPending = 0;
+      safe(drawMap, 'map');
+      safe(drawChart, 'chart');
+    });
+  }
+
+  function fitCanvas(canvas) {
+    if (!canvas || !canvas.getContext) return null;
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.round(rect.width);
+    var h = Math.round(rect.height);
+    if (w < 24 || h < 24) return null;
+    var dpr = Math.min(Math.max((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1), 2);
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    var rr = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+  }
+
+  function drawPanelBg(ctx, w, h) {
+    roundRect(ctx, 0.5, 0.5, w - 1, h - 1, 6);
+    ctx.fillStyle = COL.plotBg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(64, 226, 255, 0.10)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  /* =======================================================================
+   * 6. 小地圖：自動縮放 + 格線 + 比例尺 + 朝向箭頭 + 30 點淡出軌跡
+   *    座標軸：世界 +X = 東（畫面右）、+Y = 北（畫面上）；heading 0° = 北，順時針。
+   * ===================================================================== */
+  function pickGridStep(metersPerTargetCell) {
+    var target = (Number.isFinite(metersPerTargetCell) && metersPerTargetCell > 0) ? metersPerTargetCell : 50;
+    /* 取「最接近目標」的整數公尺格（例如 499 → 500 而不是 250），
+       讓畫面短邊大約落在 4~8 格，比例尺文字才好讀。 */
+    var best = GRID_STEPS[0];
+    var bestRatio = Infinity;
+    for (var i = 0; i < GRID_STEPS.length; i++) {
+      var cand = GRID_STEPS[i];
+      var ratio = Math.abs(Math.log(cand / target));
+      if (ratio < bestRatio) { bestRatio = ratio; best = cand; }
+    }
+    return best;
+  }
+
+  function drawMap() {
+    var fit = fitCanvas(el.mapCanvas);
+    if (!fit) return;
+    var ctx = fit.ctx, w = fit.w, h = fit.h;
+
+    ctx.save();
+    drawPanelBg(ctx, w, h);
+    ctx.restore();
+
+    var data = latest;
+    var players = data ? arr(data.players) : [];
+    setText(el.mapNote, players.length + ' 名玩家');
+
+    /* 收集有效座標（含軌跡點一起納入邊界，避免軌跡被裁掉） */
+    var marks = [];
+    var pts = [];
+    for (var i = 0; i < players.length; i++) {
+      var p = isObj(players[i]) ? players[i] : {};
+      var x = num(p.x), y = num(p.y);
+      if (x === null || y === null) continue;
+      marks.push({ p: p, key: playerKey(p, i), x: x, y: y });
+      pts.push({ x: x, y: y });
+      var tr = trails.get(playerKey(p, i));
+      if (tr) {
+        for (var t = 0; t < tr.length; t++) pts.push({ x: tr[t].x, y: tr[t].y });
+      }
+    }
+
+    if (!pts.length) {
+      drawMapEmpty(ctx, w, h, players.length);
+      return;
+    }
+
+    /* --- 自動縮放 --- */
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var q = 0; q < pts.length; q++) {
+      var qp = pts[q];
+      if (qp.x < minX) minX = qp.x;
+      if (qp.x > maxX) maxX = qp.x;
+      if (qp.y < minY) minY = qp.y;
+      if (qp.y > maxY) maxY = qp.y;
+    }
+    var spanX = maxX - minX;
+    var spanY = maxY - minY;
+    var cx = (minX + maxX) / 2;
+    var cy = (minY + maxY) / 2;
+    /* 最小可見範圍：玩家集中/單人時不要被拉滿整個畫面 */
+    var viewSpanX = Math.max(spanX, MAP_MIN_SPAN);
+    var viewSpanY = Math.max(spanY, MAP_MIN_SPAN);
+    var availW = Math.max(40, w - MAP_PAD * 2);
+    var availH = Math.max(40, h - MAP_PAD * 2);
+    /* 兩軸用同一個 scale（等比），箭頭角度才不會變形 */
+    var scale = Math.min(availW / viewSpanX, availH / viewSpanY);
+    if (!(scale > 0) || !Number.isFinite(scale)) scale = 1;
+
+    /* 比例尺：以畫面較短邊約 6 格挑一個「好看」的整數公尺格 */
+    var visibleShort = Math.min(availW, availH) / scale;
+    var step = pickGridStep(visibleShort / 6);
+
+    var sx = function (wx) { return w / 2 + (wx - cx) * scale; };
+    var sy = function (wy) { return h / 2 - (wy - cy) * scale; };
+
+    /* --- 格線（對齊世界座標的整數倍，捲動時不會抖動） --- */
+    var halfWWorld = w / 2 / scale;
+    var halfHWorld = h / 2 / scale;
+    ctx.save();
+    ctx.strokeStyle = COL.grid;
+    ctx.lineWidth = 1;
+    var guard = 0;
+    var gx0 = Math.ceil((cx - halfWWorld) / step) * step;
+    for (var gx = gx0; gx <= cx + halfWWorld + 1e-9 && guard < 240; gx += step, guard++) {
+      var X = Math.round(sx(gx)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(X, 1);
+      ctx.lineTo(X, h - 1);
+      ctx.stroke();
+    }
+    var gy0 = Math.ceil((cy - halfHWorld) / step) * step;
+    for (var gy = gy0; gy <= cy + halfHWorld + 1e-9 && guard < 480; gy += step, guard++) {
+      var Y = Math.round(sy(gy)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(1, Y);
+      ctx.lineTo(w - 1, Y);
+      ctx.stroke();
+    }
+    /* 世界原點軸線：比較亮，提供方位參考 */
+    if (cx - halfWWorld <= 0 && 0 <= cx + halfWWorld) {
+      var X0 = Math.round(sx(0)) + 0.5;
+      ctx.strokeStyle = COL.gridStrong;
+      ctx.beginPath();
+      ctx.moveTo(X0, 1);
+      ctx.lineTo(X0, h - 1);
+      ctx.stroke();
+    }
+    if (cy - halfHWorld <= 0 && 0 <= cy + halfHWorld) {
+      var Y0 = Math.round(sy(0)) + 0.5;
+      ctx.strokeStyle = COL.gridStrong;
+      ctx.beginPath();
+      ctx.moveTo(1, Y0);
+      ctx.lineTo(w - 1, Y0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* --- 每位玩家的淡出軌跡（舊 → 新，越新越亮） --- */
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (var m = 0; m < marks.length; m++) {
+      var mk = marks[m];
+      var trail = trails.get(mk.key);
+      if (!trail || trail.length < 2) continue;
+      var color = playerColor(mk.p);
+      for (var s = 1; s < trail.length; s++) {
+        var a0 = trail[s - 1], a1 = trail[s];
+        var kk = s / (trail.length - 1);            /* 0 = 最舊, 1 = 最新 */
+        ctx.globalAlpha = 0.06 + 0.5 * kk;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1 + 1.6 * kk;
+        ctx.beginPath();
+        ctx.moveTo(sx(a0.x), sy(a0.y));
+        ctx.lineTo(sx(a1.x), sy(a1.y));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    /* --- 玩家點 + label + 朝向箭頭 --- */
+    for (var m2 = 0; m2 < marks.length; m2++) {
+      var mk2 = marks[m2];
+      drawMarker(ctx, mk2.p, sx(mk2.x), sy(mk2.y), playerColor(mk2.p), w, h);
+    }
+
+    /* --- 比例尺文字 + 比例尺條 + 指北 --- */
+    drawScaleInfo(ctx, w, h, step, scale);
+    drawCompass(ctx, w, h);
+  }
+
+  function drawMapEmpty(ctx, w, h, playerCount) {
+    var hasPlayers = num(playerCount) !== null && playerCount > 0;
+    ctx.save();
+    /* 淡點陣背景 */
+    ctx.fillStyle = 'rgba(70, 190, 225, 0.15)';
+    for (var gx = 16; gx < w - 8; gx += 26) {
+      for (var gy = 16; gy < h - 8; gy += 26) {
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(180, 210, 230, 0.78)';
+    ctx.font = '600 14px ' + SANS;
+    ctx.fillText(hasPlayers ? '等待座標資料' : '無玩家', w / 2, h / 2 - 8);
+    ctx.fillStyle = 'rgba(125, 146, 173, 0.85)';
+    ctx.font = '10px ' + MONO;
+    ctx.fillText(hasPlayers ? 'players 有 ' + playerCount + ' 筆但缺 x / y' : '等待 players[].x / y 座標資料', w / 2, h / 2 + 13);
+    ctx.restore();
+  }
+
+  function drawScaleInfo(ctx, w, h, step, scale) {
+    var label = '1 格 ≈ ' + fmtGridMeters(step);
+    ctx.save();
+    ctx.font = '10px ' + MONO;
+    var tw = ctx.measureText(label).width;
+    var bw = tw + 14;
+    var bh = 18;
+    var bx = 8;
+    var by = h - bh - 8;
+    roundRect(ctx, bx, by, bw, bh, 3);
+    ctx.fillStyle = 'rgba(3, 10, 18, 0.74)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(64, 226, 255, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#9fe0f0';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + 7, by + bh / 2 + 0.5);
+
+    /* 比例尺條：格寬 × 伺服器實際 px（太寬/太窄就不畫） */
+    var barPx = step * scale;
+    if (barPx >= 24 && barPx <= 170) {
+      var yBar = by - 13;
+      var xBar = w - barPx - 14;
+      if (xBar > bx + bw + 10) {
+        ctx.strokeStyle = 'rgba(159, 224, 240, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(xBar, yBar);
+        ctx.lineTo(xBar + barPx, yBar);
+        ctx.moveTo(xBar, yBar - 3);
+        ctx.lineTo(xBar, yBar + 3);
+        ctx.moveTo(xBar + barPx, yBar - 3);
+        ctx.lineTo(xBar + barPx, yBar + 3);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(159, 224, 240, 0.75)';
+        ctx.font = '9px ' + MONO;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(step) + ' m', xBar + barPx / 2, yBar - 7);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCompass(ctx, w, h) {
+    var cx = w - 18;
+    var cy = 17;
+    ctx.save();
+    ctx.fillStyle = 'rgba(159, 224, 240, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 13);
+    ctx.lineTo(cx - 4, cy - 5);
+    ctx.lineTo(cx + 4, cy - 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '9px ' + MONO;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(159, 224, 240, 0.75)';
+    ctx.fillText('N', cx, cy + 1);
+    ctx.restore();
+  }
+
+  function drawMarker(ctx, p, X, Y, color, w, h) {
+    ctx.save();
+    /* 朝向箭頭：heading 0° = 北 = 畫面向上；90° = 東 = 畫面右（順時針） */
+    var hd = num(p.heading);
+    if (hd !== null && Number.isFinite(hd)) {
+      var rad = ((hd % 360) + 360) % 360 * Math.PI / 180;
+      var dx = Math.sin(rad);       /* 螢幕 +X = 東 */
+      var dy = -Math.cos(rad);      /* 螢幕 +Y 向下，所以北方是 -Y */
+      var len = 16;
+      var tipX = X + dx * len;
+      var tipY = Y + dy * len;
+      ctx.globalAlpha = 0.92;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(X + dx * 5, Y + dy * 5);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      var px = -dy, py = dx;        /* 垂直方向 */
+      var baseX = X + dx * (len - 5);
+      var baseY = Y + dy * (len - 5);
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(baseX + px * 4, baseY + py * 4);
+      ctx.lineTo(baseX - px * 4, baseY - py * 4);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    /* 圓點 */
+    ctx.beginPath();
+    ctx.arc(X, Y, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* playerId 標籤（貼邊時自動翻到左側；上緣不足時改放到點下方） */
+    var idv = num(p.playerId);
+    var label = idv !== null ? '#' + Math.round(idv) : '#?';
+    ctx.font = '10px ' + MONO;
+    var tw = ctx.measureText(label).width;
+    var bw = tw + 8;
+    var bh = 14;
+    var bx = X + 9;
+    if (bx + bw > w - 6) bx = X - bw - 9;
+    if (bx < 4) bx = 4;
+    var by = Y - bh - 7;
+    if (by < 4) by = Y + 8;
+    if (by + bh > h - 4) by = h - bh - 4;
+
+    roundRect(ctx, bx, by, bw, bh, 3);
+    ctx.fillStyle = 'rgba(3, 9, 17, 0.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(46, 230, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + 4, by + bh / 2 + 0.5);
+    ctx.restore();
+  }
+
+  /* =======================================================================
+   * 7. 歷史曲線：玩家數（左軸）+ ppsIn / ppsOut（右軸），最近 60 秒
+   * ===================================================================== */
+  function drawChart() {
+    var fit = fitCanvas(el.chartCanvas);
+    if (!fit) return;
+    var ctx = fit.ctx, w = fit.w, h = fit.h;
+
+    ctx.save();
+    drawPanelBg(ctx, w, h);
+    ctx.restore();
+
+    var data = latest;
+    if (!data) { drawChartEmpty(ctx, w, h, '等待資料…'); return; }
+
+    var hist = isObj(data.history) ? data.history : {};
+    var tArr = arr(hist.t), pArr = arr(hist.players), inArr = arr(hist.ppsIn), outArr = arr(hist.ppsOut);
+    var L = Math.max(tArr.length, pArr.length, inArr.length, outArr.length);
+    if (L < 2) { drawChartEmpty(ctx, w, h, '尚無歷史資料（history 需 2 筆以上）'); return; }
+
+    function sanitize(src) {
+      var out = new Array(L);
+      for (var i = 0; i < L; i++) out[i] = num(src[i]);
+      return out;
+    }
+    var tS = sanitize(tArr), pS = sanitize(pArr), inS = sanitize(inArr), outS = sanitize(outArr);
+
+    var pad = { l: 36, r: 44, t: 16, b: 18 };
+    var iw = w - pad.l - pad.r;
+    var ih = h - pad.t - pad.b;
+    if (iw < 50 || ih < 40) return;
+
+    /* X 軸：有時間戳就用「最近 60 秒」時間窗，否則退回索引 */
+    var tFirst = null, tLast = null, validT = 0;
+    for (var i = 0; i < L; i++) {
+      if (tS[i] === null) continue;
+      validT++;
+      if (tFirst === null) tFirst = tS[i];
+      tLast = tS[i];
+    }
+    var useTime = validT >= 2 && tLast !== null && tFirst !== null && (tLast - tFirst) > 400;
+    var WINDOW = 60000;
+    var tStart = useTime ? tLast - WINDOW : null;
+
+    function toX(i) {
+      if (!useTime) return pad.l + (L <= 1 ? 0 : (i / (L - 1)) * iw);
+      var tv = tS[i];
+      if (tv === null) return pad.l + (i / (L - 1)) * iw;
+      var k = (tv - tStart) / WINDOW;
+      if (k < 0) k = 0;
+      if (k > 1) k = 1;
+      return pad.l + k * iw;
+    }
+
+    /* 雙 Y 軸範圍 */
+    var histMaxP = 0;
+    for (var a = 0; a < L; a++) if (pS[a] !== null && pS[a] > histMaxP) histMaxP = pS[a];
+    var pTop = Math.max(1, Math.ceil(Math.max(histMaxP, 1) * 1.15));
+    var maxPps = 0;
+    for (var b = 0; b < L; b++) {
+      if (inS[b] !== null && inS[b] > maxPps) maxPps = inS[b];
+      if (outS[b] !== null && outS[b] > maxPps) maxPps = outS[b];
+    }
+    var rTop = niceMax(Math.max(1, maxPps * 1.15));
+
+    function toYP(v) {
+      var c = Math.max(0, Math.min(v, pTop));
+      return pad.t + ih - (c / pTop) * ih;
+    }
+    function toYR(v) {
+      var c = Math.max(0, Math.min(v, rTop));
+      return pad.t + ih - (c / rTop) * ih;
+    }
+
+    /* 繪圖區底 + 網格 */
+    ctx.save();
+    ctx.fillStyle = 'rgba(46, 230, 255, 0.025)';
+    ctx.fillRect(pad.l, pad.t, iw, ih);
+
+    var ticks = 4;
+    ctx.font = '9.5px ' + MONO;
+    ctx.textBaseline = 'middle';
+    for (var k = 0; k <= ticks; k++) {
+      var yv = pad.t + (ih * k) / ticks;
+      ctx.strokeStyle = k === ticks ? 'rgba(64, 226, 255, 0.18)' : 'rgba(70, 190, 225, 0.10)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, Math.round(yv) + 0.5);
+      ctx.lineTo(pad.l + iw, Math.round(yv) + 0.5);
+      ctx.stroke();
+
+      var pv = pTop * (1 - k / ticks);
+      var rv = rTop * (1 - k / ticks);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8fb0c9';
+      ctx.fillText(pv >= 10 ? String(Math.round(pv)) : pv.toFixed(pv % 1 === 0 ? 0 : 1), pad.l - 6, yv);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(159, 224, 240, 0.8)';
+      ctx.fillText(rv >= 100 ? String(Math.round(rv)) : rv.toFixed(rv % 1 === 0 ? 0 : 1), pad.l + iw + 6, yv);
+    }
+
+    /* 繪圖區外框 */
+    ctx.strokeStyle = COL.axis;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad.l + 0.5, pad.t + 0.5, iw - 1, ih - 1);
+
+    /* X 軸時間刻度 */
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(125, 146, 173, 0.9)';
+    var xTicks = 4;
+    for (var xk = 0; xk <= xTicks; xk++) {
+      var xx = pad.l + (iw * xk) / xTicks;
+      var secAgo = Math.round((1 - xk / xTicks) * 60);
+      var lab = secAgo === 0 ? '現在' : '-' + secAgo + 's';
+      /* 兩端貼齊圖表邊界，避免和左右軸刻度文字重疊 */
+      ctx.textAlign = xk === 0 ? 'left' : (xk === xTicks ? 'right' : 'center');
+      ctx.fillText(lab, xx, pad.t + ih + 4);
+    }
+    ctx.restore();
+
+    /* 折線工具（遇到缺值斷開） */
+    function strokeSeries(values, toY, color, width, glow) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (glow) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 6;
+      }
+      ctx.beginPath();
+      var started = false;
+      for (var i = 0; i < L; i++) {
+        var v = values[i];
+        if (v === null) { started = false; continue; }
+        var X = toX(i), Y = toY(v);
+        if (!started) { ctx.moveTo(X, Y); started = true; } else { ctx.lineTo(X, Y); }
+      }
+      ctx.stroke();
+      ctx.restore();
+      /* 末端點 */
+      for (var j = L - 1; j >= 0; j--) {
+        if (values[j] === null) continue;
+        var lx = toX(j), ly = toY(values[j]);
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        break;
+      }
+    }
+
+    /* 玩家數：先畫淡淡的面積，再畫線 */
+    ctx.save();
+    ctx.beginPath();
+    var areaStarted = false;
+    for (var i2 = 0; i2 < L; i2++) {
+      if (pS[i2] === null) continue;
+      var ax = toX(i2), ay = toYP(pS[i2]);
+      if (!areaStarted) { ctx.moveTo(ax, pad.t + ih); ctx.lineTo(ax, ay); areaStarted = true; }
+      else ctx.lineTo(ax, ay);
+    }
+    if (areaStarted) {
+      var lastX = toX(L - 1);
+      ctx.lineTo(lastX, pad.t + ih);
+      ctx.closePath();
+      var grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
+      grad.addColorStop(0, 'rgba(57, 242, 138, 0.18)');
+      grad.addColorStop(1, 'rgba(57, 242, 138, 0.01)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    strokeSeries(pS, toYP, COL.ok, 1.8, true);
+    strokeSeries(inS, toYR, COL.accent, 1.5, false);
+    strokeSeries(outS, toYR, COL.air, 1.5, false);
+
+    /* 圖例（畫在圖表內左上角） */
+    drawChartLegend(ctx, pad.l + 6, 9, [
+      { color: COL.ok, text: '玩家數' },
+      { color: COL.accent, text: '封包/秒 入' },
+      { color: COL.air, text: '封包/秒 出' }
+    ]);
+  }
+
+  function drawChartLegend(ctx, x, y, items) {
+    ctx.save();
+    ctx.font = '9.5px ' + MONO;
+    ctx.textBaseline = 'middle';
+    var cx = x;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      ctx.fillStyle = it.color;
+      ctx.fillRect(cx, y - 1.5, 9, 3);
+      ctx.fillStyle = '#9fb9d0';
+      ctx.textAlign = 'left';
+      ctx.fillText(it.text, cx + 12, y);
+      cx += 12 + ctx.measureText(it.text).width + 12;
+    }
+    ctx.restore();
+  }
+
+  function drawChartEmpty(ctx, w, h, msg) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(180, 210, 230, 0.7)';
+    ctx.font = '11px ' + MONO;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg || '尚無資料', w / 2, h / 2);
+    ctx.restore();
+  }
+
+  /* =======================================================================
+   * 8. 啟動：SSE →（失敗）輪詢 + 每 5 秒恢復 SSE；心跳與尺寸監聽
+   * ===================================================================== */
+  function heartbeat() {
+    safe(uptimeTick, 'uptime');
+    /* SSE 連線但 6 秒沒資料（伺服器卡住 / 中間設備斷線）→ 退回輪詢 */
+    if (mode === 'live' && lastRecvAt && (Date.now() - lastRecvAt) > 6000) {
+      closeSSE();
+      startPolling();
+      startRecovery();
+    }
+  }
+
+  function watchSize() {
+    if (typeof ResizeObserver === 'function' && el.mapWrap && el.chartWrap) {
+      var ro = new ResizeObserver(function () { safe(scheduleDraw, 'resize'); });
+      ro.observe(el.mapWrap);
+      ro.observe(el.chartWrap);
+    } else if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', function () { safe(scheduleDraw, 'resize'); });
+    }
+    if (doc && doc.addEventListener) {
+      doc.addEventListener('visibilitychange', function () {
+        if (!doc.hidden) safe(scheduleDraw, 'visible');
+      });
+    }
+  }
+
+  function boot() {
+    safe(updateCapsule, 'capsule');
+    safe(watchSize, 'size');
+    setInterval(function () { safe(heartbeat, 'heartbeat'); }, 1000);
+    /* 先試 SSE；失败则在 error 事件里切到轮询 */
+    safe(function () { openSSE(false); }, 'boot-sse');
+    /* 保底：若 3.5 秒內完全没有数据（SSE 或輪詢都沒回），主動開輪詢 */
+    setTimeout(function () {
+      safe(function () {
+        if (!lastRecvAt) startPolling();
+      }, 'boot-fallback');
+    }, 3500);
+    safe(scheduleDraw, 'first-draw');
+  }
+
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+  /* 最後一道防線：任何漏網例外都不讓面板停下 */
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('error', function () { /* 忽略，維持面板運作 */ });
+  }
+})();
+</script>
+</body>
+</html>

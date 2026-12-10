@@ -1,0 +1,48 @@
+# ---- 建置產物 -------------------------------------------------------------
+# 可從原始碼重建（plugin/build/build.ps1），不進版控；發佈時走 GitHub Releases
+/dist/
+*.asi
+*.dll
+*.lib
+!vendor/vicehook/ViceHook.dll
+!vendor/vicehook/ViceMenu.asi
+!vendor/vicehook/SDK/lib/ViceHook.lib
+
+# ---- 本機工具鏈與暫存 -----------------------------------------------------
+/_tools/
+/toolchain/
+/build/
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# ---- 執行期產生 -----------------------------------------------------------
+*.log
+*.bak
+*.bak-*
+GTA6Coop.lastserver
+GTA6Coop.loadfail.log
+GTA6Coop.servers
+GTA6Coop.ini
+ViceConsole.run
+ViceConsole.log
+crashes.log
+*.dcprt
+
+# ---- 部署產物 -------------------------------------------------------------
+*.zip
+
+# ---- 編輯器 / OS ----------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- Node ----------------------------------------------------------------
+node_modules/
+npm-debug.log*

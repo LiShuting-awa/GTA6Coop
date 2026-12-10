@@ -1,0 +1,91 @@
+# Changelog
+
+本專案的變更記錄。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，
+版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
+
+## [1.0.0] — 2026-12-10
+
+首個公開發行。目標遊戲版本：**Xbox Series v1.0.2.1**（PE timestamp `0x6AF783D4`），
+執行環境：**LarpCity v1.2.6-rc.1** + **ViceHook 0.3.2**。
+
+### 新增 — 客戶端插件（`plugin/`，C++ `.asi`）
+
+- 以 ViceHook 的 6,820 個 native 為基礎的聯機插件，`mods\` 目錄載入、`scriptRegister` 註冊
+- 遠端玩家同步：`spawnPed()` 生成 NPC 替身、每幀寫入座標／朝向、120 ms 插值、離線清理
+- 位置串流：可設定 5–50 Hz；距離超過 800 m 不生成替身
+- 遊戲內 **F7 伺服器列表**：`INFO_REQ/INFO_RES` 探測（人數／延遲／是否需要密碼／伺服器自報名稱／運行時間）、
+  方向鍵選擇、`Enter`/`F` 連線、`R` 重探、`A` 手動輸入位址、`H` 說明、`Esc` 關閉
+- 手動輸入的伺服器自動寫回 `GTA6Coop.servers`
+- 自動記住上次連線的伺服器（`GTA6Coop.lastserver`），重開遊戲自動連回
+- 遊戲內 **F5 狀態面板**：伺服器名稱／位址、人數、延遲、各玩家距離與狀態
+- **F6** 重連、**F3** 遠端玩家名牌（預設關）
+- 完整 INI 設定（`GTA6Coop.ini`）：伺服器、暱稱、密碼、同步頻率、插值、座標寫入方式、heading 單位、UI 開關、快捷鍵
+- 載入失敗時產生 `GTA6Coop.loadfail.log` 並說明缺少的導出函式
+- 所有進入點包例外處理，單幀錯誤不會拖垮遊戲行程
+
+### 新增 — 中繼伺服器（`server/`，Node.js）
+
+- UDP 中繼（預設 `0.0.0.0:24888`），純內建模組、零 npm 相依
+- G6CP v1 協定：`HELLO/WELCOME/REJECT/STATE/SNAPSHOT/BYE/PING/PONG/CHAT/INFO_REQ/INFO_RES`
+- 連線狀態機：HELLO 冪等、6 秒超時、BYE 立即移除、每來源 200 pkt/s 限流
+- 輸入驗證：座標/heading 合理性、舊 `seq` 不覆蓋新位置、暱稱與聊天清洗、UTF-8 安全截斷
+- SNAPSHOT 每包 ≤ 1200 bytes、count ≤ 17、超過人數時輪替轉發
+- `--name` 設定伺服器顯示名稱
+- **唯讀可視化面板**（`--dashboard <port>`）：`GET /`、`/api/state`、`/events`（SSE）、`/healthz`；
+  可選 `--dashboard-token`；預設只綁 `127.0.0.1`
+- 可選事件回呼 `options.onEvent(kind, data)`（`join` / `leave` / `reject`）
+- 結構化日誌、統計行、SIGINT/SIGTERM 乾淨關閉
+
+### 新增 — 網頁面板（`server/public/index.html`）
+
+- 深色遊戲 HUD 風格、單一 HTML、無 CDN／外部依賴
+- 統計卡片、玩家列表（增量更新不閃爍）、小地圖（自動縮放＋軌跡＋比例尺）、
+  60 秒歷史曲線、事件記錄
+- SSE 優先、斷線自動退回輪詢並重連
+
+### 新增 — 部署與工具
+
+- `deploy/install-linux.sh`：Ubuntu/Fedora 一鍵安裝（systemd 服務、開機自啟、自動重啟）
+- `deploy/gta6coop.service`、`run-server.sh`、`gta6coop.env.example`（`SERVER_NAME`、`DASHBOARD_*`）
+- `deploy/Dockerfile`、`docker-compose.yml`
+- `deploy/README.md`：選機、安全組（UDP！）、上傳、安裝、驗證、維運、SSH 通道看面板
+- `deploy/client-pack/` + `scripts/pack-client.ps1`：產生朋友一鍵包（含已填好的設定與伺服器清單）
+- `scripts/install.ps1`：本機部署／備份／卸載
+- `tools/server-window.ps1` + `啟動伺服器視窗.bat`：Edge/Chrome app 模式開獨立面板視窗（關窗即關伺服器）
+- `tools/check-server.ps1`：不開遊戲先測連線（RTT、人數、密碼、常見失敗原因）
+- `tools/testrelay.js`：單機模擬第二名玩家
+- `tools/sim-players.js`：模擬多名玩家繞行，供面板測試／截圖
+- `tools/verify-wire.js`：客戶端解碼 vs 真實伺服器的位元級對齊驗證
+
+### 新增 — 文件
+
+- `docs/PROTOCOL.md`：G6CP v1 完整規格（含 §2.9 查詢封包、測試向量）
+- `docs/NATIVE_MAP.md`：69 個 native 的 id／簽名／信心等級／風險
+- `docs/DASHBOARD.md`、`docs/DASHBOARD_API.md`：面板使用與 JSON 契約
+- `docs/SERVER_BROWSER.md`：遊戲內伺服器列表、清單檔格式、快捷鍵
+- `README.md`、`README.en.md`、`NOTICE.md`、`CONTRIBUTING.md`、`SECURITY.md`
+- `plugin/GTA6Coop.servers.example`：伺服器清單範本
+
+### 修正（開發期間實測發現）
+
+- **heading 單位**：`GET_ENTITY_HEADING` 在 v1.0.2.1 回傳的是**弧度**，先前當成角度會讓遠端玩家面向錯 57 倍
+  （以 `GET_ENTITY_FORWARD_VECTOR` 實測反推確認，協議統一用「度」）
+- **64-bit model key**：SDK 標頭把 `GET_ENTITY_MODEL` 宣告成 32-bit `Hash`，改用原始 `nativeCall` 取滿 8 bytes
+- **UTF-8 暱稱截斷**：`Sanitize()` 會把最後一個中文字吃掉，改為安全的截斷邏輯
+- **HELLO 的 model key**：握手前先讀一次本地玩家，避免送出 `0`
+- **斷線重連**：8 秒收不到快照即重新握手（原本會永遠卡在 STALE）
+- **`blockGameInput`**：原本連插件自己的鍵盤事件一起擋掉，導致選單開著就無法操作；改為只擋手把導航
+- **`KeyName()`**：共用 static buffer 導致同一次日誌中兩個按鍵名互相覆蓋
+- **啟動器 `-NoWindow`**：`finally` 會把剛啟動的伺服器殺掉
+- **啟動器輸出重導向**：`Start-Process -RedirectStandardOutput` 讓 PowerShell 等待子行程串流而卡住；改用 `.cmd` 包裝器
+- **`DELETE_ENTITY` 參數**：標頭宣告為單一 `Any`（實體參照的位址），改為傳指標並預設只「無害化」不刪除
+- **面板卡片數值被截斷**：「進/出」雙數值卡片改用較小字級與等寬數字
+
+### 已知限制
+
+- 只同步位置與朝向；無動作／載具／武器／任務同步
+- 伺服器不做權威模擬；無加密、無持久化、無黑名單／踢人
+- v1 建議 ≤ 17 人
+- 從遊戲內清單按 `Enter` 切換伺服器之流程，在測試機因合成輸入限制無法自動化驗證
+
+[1.0.0]: https://github.com/OWNER/GTA6Coop/releases/tag/v1.0.0

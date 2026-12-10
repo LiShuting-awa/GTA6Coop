@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 伺服器：語法檢查、27 項自測、位元級協定對齊
+  # ---------------------------------------------------------------------------
+  server:
+    name: Server (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Syntax check (JS)
+        run: |
+          set -e
+          for f in server/index.js server/lib/*.js server/test/*.js tools/*.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Server self-test (27 checks)
+        working-directory: server
+        run: node test/selftest.js
+
+      - name: Protocol wire test (16 checks)
+        run: |
+          set -e
+          node server/index.js --bind 127.0.0.1 --port 24899 --max-players 8 --quiet &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          sleep 1
+          node tools/verify-wire.js --port 24899
+
+      - name: Dashboard smoke test
+        run: |
+          set -e
+          node server/index.js --bind 127.0.0.1 --port 24900 --dashboard 8199 --quiet &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8199/healthz > /dev/null; then break; fi
+            sleep 0.3
+          done
+          curl -sf http://127.0.0.1:8199/healthz
+          curl -sf http://127.0.0.1:8199/api/state | head -c 200
+          curl -sf http://127.0.0.1:8199/ | grep -q "EventSource"
+
+  # ---------------------------------------------------------------------------
+  # 客戶端插件：用 MSYS2 UCRT64 的 MinGW 編譯，並驗證產物是 x64 DLL
+  # ---------------------------------------------------------------------------
+  plugin:
+    name: Plugin build (MinGW / Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Build GTA6Coop.asi
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File plugin/build/build.ps1 -Toolchain "C:\msys64\ucrt64"
+
+      - name: Verify artifact (PE x64 DLL)
+        shell: pwsh
+        run: |
+          $p = "dist/GTA6Coop.asi"
+          if (-not (Test-Path -LiteralPath $p)) { throw "artifact missing: $p" }
+          $b = [IO.File]::ReadAllBytes($p)
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+          $ch = [BitConverter]::ToUInt16($b, $pe + 22)
+          if ($machine -ne 0x8664) { throw ("not x86-64: 0x{0:X4}" -f $machine) }
+          if (($ch -band 0x2000) -eq 0) { throw "not a DLL" }
+          "OK  size=$((Get-Item -LiteralPath $p).Length)  machine=x86-64  dll=yes"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GTA6Coop-asi
+          path: dist/GTA6Coop.asi
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # 文件/腳本的基本檢查：PowerShell 語法、shell 語法、Markdown 連結
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Scripts & docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell syntax (bash -n)
+        run: |
+          set -e
+          for f in deploy/*.sh; do
+            echo "bash -n $f"
+            bash -n "$f"
+          done
+
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $err = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$err)
+            if ($err -and $err.Count -gt 0) {
+              Write-Host "FAIL $($_.FullName): $($err[0].Message)"
+              $failed = $true
+            } else {
+              Write-Host "OK   $($_.Name)"
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Markdown relative links
+        run: |
+          set -e
+          python3 - <<'PY'
+          import os, re, sys
+          root = os.getcwd()
+          bad = []
+          for dirpath, _, files in os.walk(root):
+              if '.git' in dirpath.split(os.sep):
+                  continue
+              for name in files:
+                  if not name.endswith('.md'):
+                      continue
+                  path = os.path.join(dirpath, name)
+                  text = open(path, encoding='utf-8').read()
+                  for m in re.finditer(r'\[[^\]]*\]\(([^)]+)\)', text):
+                      target = m.group(1).split('#')[0].strip()
+                      if not target or re.match(r'^[a-z]+:', target) or target.startswith('mailto:'):
+                          continue
+                      full = os.path.normpath(os.path.join(dirpath, target))
+                      if not os.path.exists(full):
+                          bad.append(f"{os.path.relpath(path)} -> {target}")
+          if bad:
+              print("broken links:")
+              print("\n".join(sorted(set(bad))))
+              sys.exit(1)
+          print("all relative links OK")
+          PY

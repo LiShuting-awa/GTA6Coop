@@ -1,0 +1,228 @@
+# GTA6Coop
+
+**GTA VI 的非官方私人聯機插件** — 在 PC 上透過 [LARP](https://github.com/larpcity/larp) 相容層執行 Xbox Series 版《GTA VI》時，
+讓你和朋友在同一個世界裡互相看到對方。
+
+遊戲內 **F7** 打開伺服器列表、選一台、連線。就這麼簡單。
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#系統需求)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#伺服器端)
+[![Version](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
+
+[English](README.en.md) · [伺服器部署](deploy/README.md) · [通訊協定](docs/PROTOCOL.md) · [變更記錄](CHANGELOG.md)
+
+---
+
+## 這是什麼，不是什麼
+
+| 提供 | 不提供 |
+|---|---|
+| 遊戲內伺服器瀏覽器（F7），可連任何人的伺服器 | ❌ 官方 GTA Online 的連線能力 |
+| 玩家位置／朝向即時同步（20 Hz） | ❌ 任務、劇情、存檔同步 |
+| 遠端玩家的 NPC 替身（`spawnPed` + 每幀更新） | ❌ 動作／載具／武器動畫同步（替身移動是滑行） |
+| 一鍵架設 UDP 中繼伺服器（Node.js，無 npm 相依） | ❌ 反作弊、權威模擬、加密 |
+| 唯讀可視化網頁面板（誰在線、在哪、延遲、事件） | ❌ 公開伺服器清單服務（目前需自帶清單檔） |
+
+> 本專案**不含任何 Rockstar 遊戲檔案、素材或密鑰**。你必須自備合法持有的遊戲副本。
+> 本專案與 Rockstar Games / Take-Two Interactive 無任何關聯。
+
+---
+
+## 功能亮點
+
+### 遊戲內伺服器列表（F7）
+
+![遊戲內伺服器列表](docs/screenshot-browser.jpg)
+
+- 每台伺服器顯示 **人數 / 延遲 / 是否需要密碼**；用 `INFO_REQ` 查詢，**不會加入**對方、不留幽靈玩家
+- `↑↓` 或 `W/S` 選擇、`Enter`／`F` 連線、`R` 重新探測、`A` 手動輸入位址、`H` 說明、`Esc` 關閉
+- 已連線的伺服器前面有綠點；選取時顯示伺服器自報名稱與運行時間
+- 手動輸入過的伺服器會自動寫回清單檔，下次還在
+- 自動記住上次連的伺服器（重開遊戲自動連回去）
+
+### 遊戲內狀態面板（F5）
+
+![HUD](docs/screenshot-hud.jpg)
+
+顯示伺服器名稱、位址、線上人數、延遲、每位玩家的距離與狀態。
+
+### 伺服器可視化面板（瀏覽器）
+
+![伺服器面板](docs/screenshot-panel.jpg)
+
+```bash
+node server/index.js --port 24888 --name "阿明的伺服器" --dashboard 8080
+```
+
+小地圖（含軌跡與比例尺）、60 秒歷史曲線、封包速率、事件記錄。
+另有 `tools/啟動伺服器視窗.bat` 可用 Edge/Chrome 的 app 模式開一個**獨立視窗**（關窗即關伺服器）。
+
+---
+
+## 系統需求
+
+- Windows 10/11 x64
+- 已能用 **LARP**（或其它 VIctory 系相容層）正常進入遊戲世界
+- 遊戲版本必須是 **Xbox Series v1.0.2.1**
+  （`game_scarlett_master.exe` 的 PE timestamp = `0x6AF783D4`；版本不符插件會拒絕運作）
+- 伺服器端：Node.js 18+（本機或雲主機皆可）
+
+---
+
+## 快速開始
+
+### A. 我只是想玩（加入朋友的伺服器）
+
+1. 取得朋友給你的 `GTA6Coop-Client-*.zip`（他的伺服器位址已寫在裡面）
+2. 解壓 → 雙擊 **`安裝到LARP.bat`**
+3. （建議）雙擊 **`檢查伺服器.bat`** 確認連得上
+4. 用 LARP 的啟動 cmd 進遊戲 → 按 **F7** → 選伺服器 → `Enter`
+
+### B. 我要自己開伺服器（給朋友連）
+
+```powershell
+cd <專案根>\server
+node index.js --port 24888 --max-players 8 --password 你的密碼 --name "你的伺服器名"
+```
+
+朋友端把 `mods\GTA6Coop.ini` 的 `host/port/password` 改成你的 IP，或把伺服器加進 `mods\GTA6Coop.servers`。
+
+**雲主機部署**（Ubuntu 一鍵、systemd、防火牆、SSH 通道看面板）→ 見 **[deploy/README.md](deploy/README.md)**。
+
+### C. 我要自己編譯插件
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\plugin\build\build.ps1 -Toolchain "C:\tools\mingw64"
+pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Server 你的IP -PlayerName "你的暱稱"
+```
+
+需要可攜式 **MinGW-w64**（x86_64、posix-seh、UCRT）。不需要 Visual Studio。
+產物：`dist\GTA6Coop.asi`（x64 DLL，只依賴 KERNEL32 / WS2_32 / 系統 UCRT）。
+
+---
+
+## 遊戲內操作
+
+| 按鍵 | 功能 | 可改（`GTA6Coop.ini`） |
+|---|---|---|
+| **F7** | 伺服器列表 | `menu_key = F7` |
+| **F5** | 狀態面板（HUD） | `hud_key = F5` |
+| **F6** | 重連目前伺服器 | 固定 |
+| **F3** | 其他玩家名牌 | 固定 |
+| F4 | ViceHook 自帶選單（非本插件） | — |
+| F9 | LARP 的幀率面板（本插件刻意避開） | — |
+
+選單內：`↑↓`/`W S` 選擇、`PgUp`/`PgDn` 翻頁、`Home`/`End` 跳頭尾、`Enter`/`F` 連線、`R` 重探、`A` 輸入位址、`H` 說明、`Esc` 關閉。
+
+> 選單開著時會擋住手把導航輸入；鍵盤仍會傳給遊戲（所以用 W/S 瀏覽時角色可能走動）。這是已知取捨，詳見 [docs/SERVER_BROWSER.md](docs/SERVER_BROWSER.md)。
+
+---
+
+## 伺服器清單檔
+
+`mods\GTA6Coop.servers`，一行一台：
+
+```text
+# 名稱 | host:port | 密碼
+本機伺服器   | 127.0.0.1:24888 |
+阿明的伺服器 | 1.2.3.4:24888 |
+阿華的伺服器 | play.example.com:24888 | 他的密碼
+```
+
+改完在遊戲內按 **F7** 再按 **R** 即可，不必重開遊戲。
+
+---
+
+## 架構
+
+```
+玩家 A                       中繼伺服器                      玩家 B
+┌─────────────┐   UDP 24888  ┌──────────────┐   UDP 24888  ┌─────────────┐
+│ 遊戲 + 插件  │ ───────────► │ server/index │ ◄─────────── │ 遊戲 + 插件  │
+│ GTA6Coop.asi│              │  (Node.js)   │              │ GTA6Coop.asi│
+└─────────────┘              └──────┬───────┘              └─────────────┘
+                                    │ HTTP/SSE（唯讀）
+                                    ▼
+                            可視化面板 / 瀏覽器
+```
+
+- **客戶端**：C++ `.asi`，由 [ViceHook](https://github.com/0x000null/vicehook) 載入；
+  用遊戲 native 讀取本地玩家狀態、`spawnPed()` 生成其他玩家的替身並每幀設定座標／朝向。
+- **伺服器**：純 Node.js 內建模組的 UDP 中繼；**不做權威模擬**，只轉發位置並做基本合理性檢查。
+- **協定**：G6CP v1 — [docs/PROTOCOL.md](docs/PROTOCOL.md)（含測試向量）。
+
+---
+
+## 專案結構
+
+```
+GTA6Coop/
+├─ plugin/           客戶端 .asi 插件（C++）
+│  ├─ src/           coop.cpp / menu.h / serverlist.h / net.h / config.h / natives_ext.h / vh_api.h
+│  └─ build/         build.ps1（MinGW 一行編譯）
+├─ server/           UDP 中繼 + 可視化面板 + 自測（Node.js）
+│  ├─ index.js       CLI / 連線狀態機 / SNAPSHOT
+│  ├─ lib/           protocol.js（編解碼）、dashboard.js（HTTP+SSE）
+│  └─ test/          selftest.js（27 項）
+├─ deploy/           雲端部署：systemd / Docker / 朋友一鍵包來源
+├─ scripts/          install.ps1（部署）、pack-client.ps1（產生朋友包）
+├─ tools/            server-window.ps1、check-server.ps1、sim-players.js、verify-wire.js
+├─ docs/             協定、native 對照表、面板、伺服器列表、截圖
+├─ vendor/vicehook/  ViceHook 0.3.2（MIT，含 SDK 標頭）
+├─ LICENSE           MIT
+└─ NOTICE.md         第三方元件與授權
+```
+
+---
+
+## 測試
+
+```bash
+# 伺服器自測（27 項：協定測試向量、轉發、超時、限流、壞包、輪替轉發…）
+cd server && npm test          # 或 node test/selftest.js
+
+# 客戶端解碼 vs 真實伺服器的位元級對齊（16 項）
+node tools/verify-wire.js --port 24899
+
+# 沒有玩家也想看面板：
+node server/index.js --port 24888 --dashboard 8080
+node tools/sim-players.js --port 24888 --count 5 --seconds 300
+```
+
+---
+
+## 已驗證 / 已知限制
+
+**實機驗證過**（RTX 4060 Ti、LARP v1.2.6-rc.1、遊戲 v1.0.2.1）：
+
+- 插件載入、script 註冊、與伺服器握手
+- 讀取真實座標／血量／64-bit model key；HUD 顯示
+- 遠端替身生成（位置誤差 0.94 m、朝向換算吻合）
+- 玩家離線清理、斷線狀態機
+- F7 選單開關、探測（人數／延遲／失效伺服器顯示「沒有回應」）、方向鍵選擇
+- 伺服器 27/27 自測、協定位元對齊 16/16、面板即時更新
+
+**限制**：
+
+- 只同步位置與朝向；替身不會走路動畫、不會開車、不會拿槍
+- 伺服器不做權威模擬（惡意客戶端可亂報位置，但不影響你的存檔）
+- UDP 明文，`--password` 只是防手滑 → 對外請走 WireGuard／Tailscale
+- v1 建議 ≤ 17 人；無持久化、無黑名單／踢人
+- 從遊戲內清單按 `Enter` 切換伺服器的流程，在測試機因合成輸入限制未能自動驗證（請手動按一次確認）
+
+---
+
+## 授權與致謝
+
+- 本專案：**MIT**（見 [LICENSE](LICENSE)）
+- **[ViceHook](https://github.com/0x000null/vicehook)** — MIT，© 2026 Ethan Aldrich：script hook 與 `.asi` 載入器，本專案的地基（隨附於 `vendor/`）
+- **[LarpCity / VIctory](https://github.com/larpcity/larp)** — GPL-3.0：把 Xbox 版遊戲跑在 Windows 上的相容層（**未隨附**，僅相依）
+- **ScriptHook VI / NativeDB** — CC BY 4.0：`natives.h` 的 native 對照資料來源
+- 第三方授權全文見 [NOTICE.md](NOTICE.md)
+
+## 免責聲明
+
+本專案僅供個人技術研究與朋友間的私人連線使用，**不提供任何連往 Rockstar 官方線上服務的能力**。
+專案不包含、不下載、不分發任何遊戲檔案或密鑰。使用者需自備合法持有的遊戲副本，
+並自行承擔使用風險。GTA、Grand Theft Auto、Rockstar Games 為 Take-Two Interactive 之商標。

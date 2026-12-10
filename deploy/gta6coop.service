@@ -1,0 +1,47 @@
+[Unit]
+Description=GTA6Coop UDP relay server (G6CP v1)
+Documentation=file:/opt/gta6coop/README-deploy.md
+# UDP 不需要等網路完全就緒，但等一下比較穩
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gta6coop
+Group=gta6coop
+WorkingDirectory=/opt/gta6coop
+
+# 參數來源。由 systemd 以 root 讀取後注入環境變數（服務使用者讀不到這個檔案是刻意的）。
+# 開頭的 "-" 表示檔案不存在也不算錯。
+EnvironmentFile=-/etc/gta6coop/gta6coop.env
+
+ExecStart=/opt/gta6coop/run-server.sh
+
+# 掛掉 3 秒後自動重啟，永遠不放棄
+Restart=always
+RestartSec=3
+
+# 日誌進 journald：journalctl -u gta6coop -f
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gta6coop
+
+# 基本加固：這個服務只需要一個 UDP socket，不需要寫檔或碰系統
+# 注意：不要加 MemoryDenyWriteExecute —— V8 的 JIT 需要可執行的動態記憶體，會起不來。
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+
+[Install]
+WantedBy=multi-user.target

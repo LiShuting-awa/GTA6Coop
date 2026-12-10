@@ -1,0 +1,66 @@
+; GTA6Coop 設定檔
+; 放在 ViceHook 的 mods 目錄（與 GTA6Coop.asi、ViceHook.dll 同一個資料夾）。
+; 改完存檔後，在遊戲裡按 F6 重連即會重新載入本檔（不必重開遊戲）。
+; 語法：key = value   ; 或 # 開頭為註解   [區段] 只是排版用，程式不分區段。
+
+[server]
+; 中繼伺服器位址。你自己架的伺服器 IP 或網域。
+host = 127.0.0.1
+; 預設 UDP 24888，要和伺服器 --port 一致。
+port = 24888
+; 伺服器有設 --password 時才要填；留空 = 不驗證。
+password =
+
+[player]
+; 其他玩家看到的名字（最多 24 bytes，會去掉 < > & " ' 與控制字元）。
+name = 玩家
+; 遠端玩家的替身模型。0 = 自動（用各自的玩家模型 key）。
+; 若 spawnPed 一直失敗，可改成一個確定存在的行人模型 key（十六進位，如 0x...）。
+model_key = 0
+
+[sync]
+; 每秒送幾次位置（5..50）。20 已足夠；網路差可降到 10。
+hz = 20
+; 位置插值時間常數（毫秒，0..500）。越小越貼近即時、越大越平滑。
+interp_ms = 120
+; 遠端玩家在車上時要不要畫出載具。v1 未實作，維持 0。
+render_vehicle = 0
+; 遠端玩家的替身是否參與碰撞。0 = 不會推你、不會撞你（推薦）。
+remote_collision = 0
+; 凍結替身物理，避免它自己滑動或掉下地面。1 = 凍結（推薦）。
+freeze_remote = 1
+; 設定座標用哪個 native：
+;   0 = SET_ENTITY_COORDS（預設，參數形狀照官方 console 範例）
+;   1 = SET_ENTITY_COORDS_NO_OFFSET（若位置看起來有偏差可試）
+position_native = 0
+; heading 單位：rad = 弧度（v1.0.2.1 實測值）、deg = 度。
+; 除非遊戲改版，否則不要動。填錯會讓遠端玩家面向錯 57 倍。
+heading_units = rad
+; 玩家離開時是否真的刪除替身：
+;   0 = 只把它變隱形/凍結（預設，最安全）
+;   1 = 真的刪除（v1 有腳本堆積風險，出問題請改回 0）
+delete_remote = 0
+
+[ui]
+; 左上角狀態面板 1/0。遊戲中按 F7 可即時切換。
+hud = 1
+; 開關遊戲內「伺服器列表」的按鍵（F9 是 LARP 的幀率面板，所以預設 F7）
+menu_key = F7
+; 開關左上角狀態面板（HUD）的按鍵
+hud_key = F5
+; 遠端玩者頭上的名牌 1/0（需要畫面投影 native，未在實機驗證，預設關）。
+; 遊戲中按 F3 可即時切換。
+nametags = 0
+; 加入/離開/錯誤的跳窗提示 1/0。
+notifications = 1
+; 面板縮放百分比（50..200）。
+hud_scale = 100
+
+[debug]
+; 把每一帧的細節寫進 GTA6Coop.log（1/0）。平常留 0。
+verbose = 0
+; 是否寫 GTA6Coop.log（1/0）。
+log = 1
+[servers]
+; 伺服器清單檔名（相對 mods 目錄）。留空 = GTA6Coop.servers
+servers_file =
