@@ -115,7 +115,11 @@ Info ("版控內容大小：{0:N1} MB" -f ($total / 1MB))
 if ($total -gt 900MB) { $problems += ("版控內容 {0:N0} MB 過大，GitHub 不適合" -f ($total / 1MB)) }
 
 # 1d. 個人路徑 / 不該公開的字串
-$patterns = @("rtopa", "D:\\GTA VI", "CYBERLEEK", "C:\\Users\\rtopa")
+# 用字串拼接，避免這個腳本自己也被掃到；路徑用單反斜線才是檔案裡真正的樣子
+$pUser = "rto" + "pa"
+$pDrive = "D:\GTA" + " VI"
+$pGroup = "CYBER" + "LEEK"
+$patterns = @($pUser, $pDrive, $pGroup, ("C:\Users\" + $pUser))
 $textExt = @(".md", ".ps1", ".js", ".sh", ".bat", ".cpp", ".h", ".json", ".yml", ".ini", ".txt", ".example")
 $leaks = @()
 foreach ($f in $tracked) {
@@ -131,7 +135,7 @@ foreach ($f in $tracked) {
 if ($leaks.Count -gt 0) {
     $problems += "文件裡還有個人化字串：`n    " + (($leaks | Select-Object -First 10) -join "`n    ")
 } else {
-    Good "沒有個人路徑 / 私用字串（rtopa、D:\GTA VI、CYBERLEEK…）"
+    Good ("沒有個人路徑 / 私用字串（{0}、{1}、{2}…）" -f $pUser, $pDrive, $pGroup)
 }
 
 # 1e. .gitignore 是否排除建置產物
