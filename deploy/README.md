@@ -99,7 +99,7 @@ sudo bash deploy/install-linux.sh --password 換成你的密碼
 
 ```bash
 sudo systemctl status gta6coop          # 應該是 active (running)
-sudo journalctl -u gta6coop -n 20      # 應該看到「中繼伺服器 v1 已啟動 udp 0.0.0.0:24888」
+sudo journalctl -u gta6coop -n 20      # 應該看到「中繼伺服器 v2 已啟動 udp 0.0.0.0:24888」
 sudo ss -ulnp | grep 24888             # 確認 UDP 有在聽
 ```
 
@@ -197,7 +197,7 @@ password = 你的密碼
 
 ---
 
-## 6. 安全性：v1 沒有加密，請務必做這件事
+## 6. 安全性：沒有加密，請務必做這件事
 
 本專案的 UDP 是**明文**，`--password` 只是防手滑（`fnv1a32` 不是防禦）。有人抓包就能看到位置、偽造來源。
 
@@ -248,7 +248,7 @@ A：注意大小寫與前後空白；若伺服器端 `EXTRA_ARGS=--password xxx`
 A：能連、但別人的位置會明顯延遲與跳動（插件會插值平滑）。把 `GTA6Coop.ini` 的 `interp_ms` 調高（例如 200–250）會比較順，但更「慢半拍」。
 
 **Q：可以幾個人？**
-A：v1 建議 **≤ 17 人**（快照單包 1200 bytes 上限）。8 人以内體驗最穩。
+A：建議 **≤ 17 人**（快照單包 1200 bytes 上限）。8 人以內體驗最穩。
 
 **Q：伺服器要一直開著嗎？**
 A：不用。沒人連線時它幾乎不耗資源（每 10 秒印一行統計）。想省錢可以開機時段才啟動。
@@ -261,7 +261,7 @@ A：這台機器只轉發幾十 bytes 的座標封包，不儲存也不散佈任
 A：PowerShell 的 `Receive-Job` 顯示問題，不影響伺服器。Linux 上用 `journalctl` 看是正常 UTF-8。
 
 **Q：可以同時架很多個房間嗎？**
-A：v1 一個行程 = 一個房間（一個連接埠）。要開多房就複製多個 systemd 服務、各給不同 `PORT`。
+A：一個行程 = 一個房間（一個連接埠）。要開多房就複製多個 systemd 服務、各給不同 `PORT`。
 
 ---
 

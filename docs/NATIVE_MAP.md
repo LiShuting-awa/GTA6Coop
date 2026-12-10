@@ -15,7 +15,7 @@
 | native 函式數 | **6,829** 個（每個都是 `static inline` 包裝） | 全檔 `static inline` 計數 |
 | namespace 數 | 54（`AICOVERPOINT` … `_UNNAMED`） | `natives.h` L13–L13831 |
 | 信心註解 | 每個 native 宣告的**上一行**固定一行 `// <信心等級>` | `natives.h` L7–L8 說明 |
-| 執行時可綁定比例 | 6,829 個已知 id 中 **6,820** 個在 1.0.2.1 綁得上（9 個可能找不到 → 用 `nativeExists()` 檢查） | `README.md` L189–L190 |
+| 執行時可綁定比例 | 6,829 個已知 id 中 **6,820** 個在 1.0.2.1 綁得上（9 個可能找不到 → 用 `nativeExists()` 檢查） | 上游 ViceHook README L189–L190（未隨附：github.com/0x000null/vicehook） |
 | 本文件覆蓋的 native | 69 個（全部逐一以本機 grep 對過行號，見附錄 A） | — |
 
 ### 0.1 信心等級統計（整個標頭，實測）

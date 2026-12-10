@@ -150,32 +150,23 @@ node server/test/selftest.js
 
 ---
 
-## 8. 與 PROTOCOL.md 的解讀歧義（實作取捨）
+## 8. 契約沒寫死處的實作取捨
 
-契約檔本身不可修改；以下是實作時發現的歧義／矛盾與目前取捨，供客戶端團隊對齊：
+v1 時期本節曾列過六處「契約與實作不符」（PEER 記錄大小、舊 `seq` 是否覆蓋、`heading` 超界處理、
+`vehicleModelKey`、版本不符時 `REJECT` 的標頭版本、17 筆 × 24 bytes 名稱的 1200 衝突）。
+這些已在 **v2 修訂 `docs/PROTOCOL.md` 時統一**：契約現在逐字描述實作行為。
+改協定時記得**三處一起改**（契約檔、`lib/protocol.js`、C++ 解碼器），並補測試向量。
 
-1. **PEER 記錄大小**：§2.5 文字寫「每筆 42 + nameLen bytes」，但同節欄位表逐欄相加為
-   `playerId(4)+lastSeq(4)+x/y/z/heading/speed(20)+flags(1)+health(1)+nameLen(1)+name+modelKey(8)+vehicleModelKey(8)`
-   = **47 + nameLen**。§3 的「13 + 17 × (47+12) = 1016 <= 1200」也支持 47。
-   實作以**欄位表**為準（否則無法容納兩把 u64 model key），「42」應為筆誤。
-2. **STATE 舊 seq**：§3 寫「不比 `lastSeq` 大就覆蓋但不更新 `lastSeq`（避免亂序舊包覆蓋新位置）」，
-   「覆蓋」與括號目的互相矛盾。實作取**括號所述目的**：`seq <= lastSeq` 就丟棄（不更新位置、不更新 `lastSeq`），
-   以 `(seq - lastSeq) | 0` 兼容 u32 回繞。
-3. **heading**：§5 寫「heading 正規化到 [0,360)，否則丟棄該包」。實作對 heading 做
-   `((h % 360) + 360) % 360` 後轉發（-90→270、450→90）；只有座標超界或任何數值非有限（NaN/Inf）才丟整包。
-4. **vehicleModelKey**：`STATE` 沒有載具 model key 欄位，HELLO 的 `modelKey` 是玩家模型；
-   載具 key 無從得知，`SNAPSHOT.vehicleModelKey` 一律 `0`。
-5. **暱稱長度**：§2.1 寫 `nameLen` 1..24，§0 又寫「u8 最大 255，暱稱伺服器端截到 24 bytes」。
-   實作接受 1..255 的 `nameLen`，清洗後截到 24 bytes（不切斷 UTF-8）；清洗後為空 → `REJECT(4)`。
-6. **版本不符的 REJECT**：§1 只說「回 `REJECT(2)`」，未定義該包標頭 `version` 填什麼。
-   實作一律用伺服器版本 `v1` 編碼；任何 magic 正確但 `version != 1` 的封包都回 `REJECT(2)`（超過限流則不回）。
-7. **17 筆與 1200 bytes 衝突**：17 筆 × (47+24) + 13 = 1220 > 1200。實作以 1200 為硬上限，
-   動態減少該輪筆數（仍 <= 17），再用輪替讓所有人最終都被轉發（selftest 以 19 人驗證）。
-8. **CHAT 廣播對象**：契約未明。實作只送給**其他**玩家（送出者客戶端自行顯示自己的訊息）。
-9. **未 HELLO 來源的 PING**：狀態機只定義 ACTIVE 行為，實作不回 `PONG`（避免成為反射放大工具）。
-10. **重送 HELLO 帶不同暱稱/modelKey**：冪等語意下回同一個 `playerId`，保留第一次的暱稱與 model key。
-11. **尚未送 STATE 的玩家**：HELLO 成功即列入 `SNAPSHOT`（位置 0、`lastSeq=0`）。
-12. **`--timeout-ms`**：契約固定 6 秒；此參數僅為測試方便，正式營運請用預設 6000。
+以下幾條是契約仍未明定、由實作自行決定的，客戶端要對齊時看這裡：
+
+1. **暱稱長度**：`nameLen` 欄位是 `u8`，伺服器接受 1..255 送進來，清洗後截到 24 bytes（不切斷 UTF-8
+   多位元組字元）；清洗後為空 → `REJECT(4)`。客戶端應自己先限制在 24 bytes 內。
+2. **CHAT 廣播對象**：只送給**其他**玩家，送出者收不到自己的訊息（客戶端自行在 UI 顯示自己打的字）。
+3. **未 HELLO 來源的 PING**：不回 `PONG`。狀態機只定義 ACTIVE 的行為，且避免本伺服器被拿去當反射放大器。
+4. **重送 HELLO 帶不同暱稱/modelKey**：冪等語意下回同一個 `playerId`，並保留第一次的暱稱與 model key。
+5. **尚未送 STATE 的玩家**：HELLO 成功即列入 `SNAPSHOT`，位置為 `0`、`lastSeq=0`。
+   客戶端會看到一個「在原點」的替身，直到對方送出第一個 `STATE`。
+6. **`--timeout-ms`**：契約固定 6 秒；此參數僅為測試方便，正式使用請用預設 6000。
 
 ---
 

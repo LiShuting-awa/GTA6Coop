@@ -184,7 +184,9 @@ function bindAndHello(c) {
       check('A 的暱稱正確', a.name === '阿明', `"${a.name}"`);
       check('A 的 modelKey 是完整 64-bit', a.modelKey === A_MODEL, `0x${a.modelKey.toString(16)}`);
       check('A 的 lastSeq 正確', a.lastSeq === A_STATE.seq, `=${a.lastSeq}`);
-      check('vehicleModelKey 為 0（v1 未使用）', a.vehicleModelKey === 0n);
+      // A 送的是步行／徒手狀態，v2 的兩個新欄位應原樣回傳 0
+      check('vehicleModelKey 為 0（步行）', a.vehicleModelKey === 0n);
+      check('weaponHash 為 0（徒手）', a.weaponHash === 0);
     }
   }
 
