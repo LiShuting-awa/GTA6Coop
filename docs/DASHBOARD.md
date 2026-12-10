@@ -60,51 +60,29 @@ pwsh -ExecutionPolicy Bypass -File .\tools\server-window.ps1 -Password 你的密
 
 ---
 
-## 3. 只看雲主機的面板（推薦做法：SSH 通道）
-雲主機沒有桌面，所以「視窗」要在你自己的電腦開，資料從雲主機來。
+## 3. 只看雲主機的面板（SSH 通道）
 
-### 步驟 1：在雲主機開啟面板（只綁本機，不對外）
-
-編輯 `/etc/gta6coop/gta6coop.env`：
+雲主機沒有桌面，所以「視窗」在你自己的電腦開，資料從雲主機來。三步：
 
 ```ini
+# 雲主機 /etc/gta6coop/gta6coop.env
 DASHBOARD_PORT=8080
 DASHBOARD_BIND=127.0.0.1
 ```
 
-```bash
-sudo systemctl restart gta6coop
-sudo journalctl -u gta6coop -n 5      # 應該看到「可視化面板：http://127.0.0.1:8080/」
-```
-
-### 步驟 2：在你電腦建立 SSH 通道
-
 ```powershell
+# 你的電腦：建通道（保持開著）
 ssh -N -L 8080:127.0.0.1:8080 root@你的伺服器IP
-```
 
-（這個視窗保持開著；`-N` 表示不執行遠端命令，只轉發。）
-
-### 步驟 3：開視窗連本機通道
-
-```powershell
+# 另開一個視窗：連本機通道
 cd "<專案根>"
 pwsh -ExecutionPolicy Bypass -File .\tools\server-window.ps1 -RemoteServer 127.0.0.1 -DashboardPort 8080
 ```
 
-這樣面板只會出現在你電腦上，雲主機沒有多開任何對外埠，也不需要 token。
+這樣面板只出現在你電腦上，雲主機不多開任何對外埠，也不需要 token。
 
-### 替代做法：面板對外 + token（比較不建議）
-
-```ini
-DASHBOARD_PORT=8080
-DASHBOARD_BIND=0.0.0.0
-DASHBOARD_TOKEN=一串很長的隨機英數字
-```
-
-- 雲廠商安全組放行 **TCP 8080**
-- 開視窗時帶 `-Token`：`.\tools\server-window.ps1 -RemoteServer 你的IP -DashboardPort 8080 -Token 那串token`
-- 面板是**純 HTTP、沒有加密**，token 會以明文傳輸；只建議在信任網路或短期使用。
+完整步驟（含防火牆、`DASHBOARD_TOKEN`、面板對外的替代做法與風險）見
+[deploy/README.md 第 9 節](../deploy/README.md#9-可視化面板在雲主機上)。
 
 ---
 
