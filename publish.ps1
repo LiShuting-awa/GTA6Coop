@@ -26,7 +26,8 @@ param(
     [string]$Branch = "main",
     [switch]$DryRun,
     [switch]$SkipPush,
-    [switch]$ForceRemote
+    [switch]$ForceRemote,
+    [string]$Proxy = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -189,6 +190,59 @@ else { Warn "gh CLI 未登入或不支援 → 需要你先在網頁建立 repo�
 # ---------------------------------------------------------------------------
 # 3. 檢查結果 → 決定是否繼續
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 2.5 網路：github.com 直連可能被擋，自動偵測本機代理
+# ---------------------------------------------------------------------------
+Step "2.5/5 網路與代理"
+
+function Test-GitHubReach([string]$proxyUrl) {
+    if ($proxyUrl) {
+        $out = & curl.exe -sS -o NUL -w "%{http_code}" --connect-timeout 6 --max-time 12 --proxy $proxyUrl https://github.com 2>$null
+        return ("$out".Trim() -in @("200", "301", "302"))
+    }
+    $out = & curl.exe -sS -o NUL -w "%{http_code}" --connect-timeout 6 --max-time 12 https://github.com 2>$null
+    return ("$out".Trim() -in @("200", "301", "302"))
+}
+
+$useProxy = ""
+if ($Proxy) {
+    if (Test-GitHubReach $Proxy) { $useProxy = $Proxy; Good "使用指定代理：$Proxy" }
+    else { $problems += "指定的代理無法連上 github.com：$Proxy" }
+} elseif (Test-GitHubReach "") {
+    Info "github.com 直連正常，不需要代理"
+} else {
+    Warn "github.com:443 直連失敗，嘗試自動偵測本機代理…"
+    $cands = @()
+    try {
+        $ie = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction SilentlyContinue
+        if ($ie -and $ie.ProxyServer) {
+            foreach ($seg in ($ie.ProxyServer -split ';')) {
+                if ($seg -match '^(https?|socks)=(.+)$') {
+                    if ($Matches[1] -eq 'socks') { $cands += "socks5h://" + $Matches[2] }
+                    else { $cands += "http://" + $Matches[2] }
+                } elseif ($seg -match '^\d+\.\d+\.\d+\.\d+:\d+$') {
+                    $cands += "http://" + $seg
+                }
+            }
+        }
+    } catch { }
+    $cands += @("http://127.0.0.1:8086", "socks5h://127.0.0.1:1080", "http://127.0.0.1:7890", "http://127.0.0.1:10809")
+    foreach ($c in @($cands | Select-Object -Unique)) {
+        Info "  測試 $c …"
+        if (Test-GitHubReach $c) { $useProxy = $c; break }
+    }
+    if ($useProxy) { Good "找到可用代理：$useProxy" }
+    else { $problems += "連不上 github.com（直連與自動偵測都失敗）。請確認 VPN/代理已開啟，或用 -Proxy 指定。" }
+}
+
+if ($useProxy) {
+    git config --local "http.https://github.com.proxy" $useProxy
+    $env:HTTPS_PROXY = $useProxy
+    $env:HTTP_PROXY = $useProxy
+    Good "已設定本 repo 的 GitHub 代理（不影響其他 repo），並匯出 HTTPS_PROXY 供 gh 使用"
+} else {
+    git config --local --unset "http.https://github.com.proxy" 2>$null
+}
 Step "3/5 檢查結果"
 
 if ($warnings.Count -gt 0) { foreach ($w in $warnings) { Warn $w } }
@@ -319,6 +373,7 @@ if (-not $pushed) {
         Say ""
         Say "  請先做其中一個："
         Say "   A) 用 gh 登入（推薦，之後腳本會自動建 repo）："
+        if ($useProxy) { Say ("        " + '$env:HTTPS_PROXY = "' + $useProxy + '"') }
         Say "        gh auth login --hostname github.com --git-protocol https --web"
         Say "   B) 到 https://github.com/new 建立 repo（名稱 $RepoName，不要勾任何初始化檔案），"
         Say "      並安裝 Git Credential Manager 或用 PAT 設定認證"
