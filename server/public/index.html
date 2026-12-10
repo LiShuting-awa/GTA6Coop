@@ -7,24 +7,89 @@
 <title>GTA6Coop 伺服器 · 狀態面板</title>
 <style>
 /* =========================================================================
-   0. 設計變數（深色遊戲 HUD：深藍黑面板 + 青色左側強調條）
+   0. 設計變數（日落玻璃：紫暮天空在玻璃後，一扇暖光從左下地平線升起）
+      規則：玻璃只有一個厚度層（面 + 頭 + 槽），不堆疊三層半透明；
+      一個光源（頂緣 1px 暖亮線）＋一個方向一致的柔影；
+      漸層只准出現在兩處——天空背景與商標六角，其餘全是平色；
+      字級 6 级（中文下限 13px），間距 4px 倍數，圓角 14 / 5px（圓點是幾何）。
+      色票以 WCAG 驗算：文字四階在 cell / head / 玻璃複合面上皆 ≥ 4.6:1，
+      六個語意色在玻璃上 ≥ 5.4:1（見 design 記錄）。
+      重點只花在一處：商標在天空最亮處燃燒，下面所有面板保持安靜。
    ========================================================================= */
 :root {
-  --bg: #050914;
-  --panel-hi: rgba(13, 21, 38, 0.94);
-  --panel-lo: rgba(7, 12, 24, 0.96);
-  --line: rgba(132, 196, 255, 0.14);
-  --line-soft: rgba(132, 196, 255, 0.08);
-  --accent: #2ee6ff;
-  --accent-2: #8a7cff;
-  --text: #e8f4ff;
-  --muted: #93a5bc;
-  --muted-2: #667991;
-  --ok: #39f28a;
-  --warn: #ffcf3d;
-  --bad: #ff4d67;
-  --car: #4da3ff;
-  --air: #c66bff;
+  /* 面：玻璃一層、實色格一層，不再往下堆 */
+  --night: #0b0710;                          /* 天空底下的頁底 */
+  --glass: rgba(27, 18, 37, 0.72);           /* 面板：smoked quartz */
+  --glass-head: rgba(38, 25, 48, 0.62);      /* 面板頭 / 圖例列 */
+  --cell: #1b1224;                           /* 統計格（實色，才畫得出分隔線） */
+  --head: #241a2e;                           /* 表頭（sticky，必須近乎實色） */
+  --slot: rgba(255, 255, 255, 0.09);         /* 槽：血條底 */
+  --rise: rgba(255, 236, 224, 0.05);         /* hover：暖白一層 */
+
+  /* 光與線：暖色調，跟天空同一光源 */
+  --edge: rgba(255, 206, 176, 0.13);
+  --edge-soft: rgba(255, 206, 176, 0.07);
+  --toplight: rgba(255, 196, 150, 0.20);     /* 唯一的頂緣亮線 */
+  --scribe: rgba(255, 214, 190, 0.09);       /* 統計格之間的髮絲分隔 */
+  --sh-1: 0 18px 42px -18px rgba(4, 2, 8, 0.85);
+  --sh-2: 0 2px 10px -3px rgba(4, 2, 8, 0.6);
+
+  /* 文字：四階 */
+  --t-0: #f6edf9;   /* 數值主角 */
+  --t-1: #d9cbe2;   /* 本文 / 表格欄 */
+  --t-2: #ab97b8;   /* 次要說明 */
+  --t-3: #9780a6;   /* 眉標、單位、時間戳（下限，再暗就過不了 4.5） */
+
+  /* 語意色：accent 只代表「資料正在即時更新」，其餘五色是狀態，不是裝飾 */
+  --accent: #ffa64d;  /* 餘燼：live 訊號、商標、曲線的即時線 */
+  --ok:     #3fd69f;  /* 薄荷：步行 / 加入 / 正常 */
+  --warn:   #ffd166;  /* 琥珀：離開 / 接近上限 */
+  --bad:    #ff4d6d;  /* 玫紅：死亡 / 拒絕 / 錯誤 */
+  --car:    #5ec8f0;  /* 天藍：車上 */
+  --air:    #b69bf0;  /* 長春花：空中 */
+
+  /* 每個語意色只配一對固定透明度：線條與底 */
+  --ok-line: rgba(63, 214, 159, 0.34);   --ok-tint: rgba(63, 214, 159, 0.10);
+  --warn-line: rgba(255, 209, 102, 0.34); --warn-tint: rgba(255, 209, 102, 0.10);
+  --bad-line: rgba(255, 77, 109, 0.40);  --bad-tint: rgba(255, 77, 109, 0.11);
+  --car-line: rgba(94, 200, 240, 0.34);  --car-tint: rgba(94, 200, 240, 0.10);
+  --air-line: rgba(182, 155, 240, 0.36); --air-tint: rgba(182, 155, 240, 0.11);
+  --accent-line: rgba(255, 166, 77, 0.38);
+  --accent-tint: rgba(255, 166, 77, 0.12);
+  --n-tint: rgba(217, 203, 226, 0.10);    /* 中性類別（待命／其他事件） */
+
+  /* 字級：中文最小 13px（fs-2）；fs-1 只給純數字與拉丁單位；
+     fs-6 全站只用一次（線上人數），fs-5 給面板級大數字。 */
+  --fs-1: 11px;
+  --fs-2: 13px;
+  --fs-3: 16px;
+  --fs-4: 20px;
+  --fs-5: 28px;
+  --fs-6: 34px;
+  --lh-num: 1.1;
+  --lh-body: 1.45;
+
+  /* 圓角：玻璃面板 14px（厚玻璃才有弧度），控件 5px */
+  --r-1: 5px;
+  --r-2: 14px;
+  --r-dot: 50%;
+
+  /* 間距：4px 基底 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+
+  /* 動態：120–180ms、ease-out；天空只有一次性的沉降（900ms） */
+  --dur: 150ms;
+  --dur-2: 180ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  /* 字型：DIN 系標示體給識別與標題，等寬給所有會跳動的數字 */
+  --display: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate",
+             "Segoe UI Variable Display Semib", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
   --sans: "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", system-ui, -apple-system, sans-serif;
 }
@@ -35,56 +100,62 @@ html, body { height: 100%; }
 body {
   margin: 0;
   font-family: var(--sans);
-  font-size: 13px;
-  color: var(--text);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(900px 520px at 8% -10%, rgba(46, 230, 255, 0.13), transparent 65%),
-    radial-gradient(780px 520px at 92% 115%, rgba(138, 124, 255, 0.12), transparent 68%),
-    linear-gradient(145deg, #050914 0%, #070b16 58%, #080b18 100%);
-  background-attachment: fixed;
+  font-size: var(--fs-2);
+  line-height: var(--lh-body);
+  color: var(--t-1);
+  background: var(--night);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
-/* 背景網格 + 極淡掃描線（純 CSS，無外部圖檔） */
+/* 天空：一層畫完，紫暮在上、餘燼從左下地平線升起、玫紅在右下、海平線一道暖線。
+   全部是漸層，沒有圖片檔 —— 離線與雲主機都一樣渲染。 */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image:
-    linear-gradient(rgba(46, 230, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(46, 230, 255, 0.045) 1px, transparent 1px);
-  background-size: 64px 64px;
-  -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
-  mask-image: radial-gradient(120% 100% at 50% 0%, #000 18%, transparent 76%);
-  opacity: 0.38;
+  background:
+    linear-gradient(rgba(6, 4, 10, 0.30), rgba(6, 4, 10, 0.62)) 0 68% / 100% 32% no-repeat,
+    linear-gradient(to bottom, transparent 67.75%, rgba(255, 170, 120, 0.13) 68%, transparent 68.3%) 0 0 / 100% 100% no-repeat,
+    radial-gradient(1200px 700px at 8% 112%, rgba(255, 132, 64, 0.24), transparent 62%),
+    radial-gradient(900px 520px at 88% 108%, rgba(255, 64, 128, 0.17), transparent 64%),
+    radial-gradient(1000px 600px at 96% -8%, rgba(126, 86, 224, 0.22), transparent 60%),
+    linear-gradient(178deg, #170e26 0%, #0f0918 38%, #0b0710 66%, #150a16 100%);
+  animation: skySettle 900ms var(--ease) 1 both;
 }
+/* 暗角：把注意力收回中央的面板，不增加任何資訊 */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px);
-  opacity: 0.5;
+  background: radial-gradient(125% 95% at 50% 42%, transparent 52%, rgba(4, 2, 8, 0.55));
 }
 
+@keyframes skySettle {
+  from { opacity: 0.55; transform: scale(1.04); }
+  to   { opacity: 1;    transform: none; }
+}
+
+/* 數字一律等寬，避免每 0.5 秒推送時欄位左右跳動 */
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* =========================================================================
-   1. 版面骨架（1280x800 一頁不捲動；事件記錄自己捲）
+   1. 版面骨架（1280x800 一頁不捲動；列表與事件記錄自己捲）
    ========================================================================= */
 .app {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 356px;
+  /* 不對稱的理據：玩家列表是主要閱讀面，事件記錄是次要參照面。
+     右欄 0.62fr ≈ 總寬 19%，夠放 52px 時間 + 42px 標籤 + 一行說明。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(288px, 0.62fr);
   grid-template-rows: auto auto minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: 12px;
-  padding: 14px 16px 16px;
+  gap: var(--s-3);
+  padding: var(--s-4);
   isolation: isolate;
   height: 100vh;
 }
@@ -96,210 +167,220 @@ body::after {
 .chart-panel { grid-column: 2; grid-row: 4; }
 
 /* =========================================================================
-   2. 頂部狀態列
+   2. 頂部狀態列（天空最亮的一條，商標在這裡燃燒）
    ========================================================================= */
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
-  min-height: 58px;
-  padding: 6px 10px 10px 8px;
-  margin: 0 -2px;
-  border-radius: 12px 12px 4px 4px;
-  background: linear-gradient(90deg, rgba(46, 230, 255, 0.035), rgba(138, 124, 255, 0.025) 60%, transparent);
+  gap: var(--s-5);
+  min-height: 62px;
+  padding: var(--s-2) var(--s-4);
   position: relative;
-}
-.topbar::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 2px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(46, 230, 255, 0.55), rgba(46, 230, 255, 0.16) 42%, transparent 88%);
+  border-radius: var(--r-2);
+  border: 1px solid var(--edge-soft);
+  background:
+    linear-gradient(100deg, rgba(255, 132, 64, 0.10), transparent 46%),
+    var(--glass);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
+  overflow: hidden;
 }
 
-.brand { display: flex; align-items: center; gap: 11px; flex: none; }
+.brand { display: flex; align-items: center; gap: var(--s-3); flex: none; min-width: 0; }
 .brand-mark { position: relative; width: 34px; height: 34px; flex: none; }
+/* 六角：外框餘燼→玫紅漸層，內芯挖空成夜色，一圈柔光。
+   這是全站唯一的漸層填充，也是唯一的發光體。 */
 .brand-mark::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #7ff4ff, #0a6c8f);
+  background: linear-gradient(150deg, var(--accent), #ff5b8f 78%);
   clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
-  box-shadow: 0 0 18px rgba(46, 230, 255, 0.5);
+  filter: drop-shadow(0 0 9px rgba(255, 138, 80, 0.45));
 }
 .brand-mark::after {
   content: "";
   position: absolute;
   inset: 5px;
-  background: #050a12;
+  background: #140d1e;
   clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
 }
 .brand-txt h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.15;
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: var(--lh-num);
+  color: var(--t-0);
   white-space: nowrap;
 }
-.brand-txt h1 .thin { font-weight: 400; color: #a5bfd6; letter-spacing: 0.06em; }
+.brand-txt h1 .thin { font-weight: 400; color: var(--t-2); }
 .brand-sub {
-  margin-top: 2px;
-  font-size: 9px;
-  letter-spacing: 0.26em;
-  color: #8398af;
+  margin-top: 3px;
+  font-size: var(--fs-1);
+  color: var(--t-3);
   white-space: nowrap;
 }
 
-.topmeta { display: flex; align-items: stretch; gap: 16px; flex: none; }
+.topmeta { display: flex; align-items: stretch; gap: var(--s-5); flex: none; }
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding-left: 10px;
-  border-left: 1px solid rgba(64, 226, 255, 0.16);
+  gap: 2px;
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--edge-soft);
   min-width: 0;
 }
 .meta-k {
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  color: var(--muted-2);
+  font-size: var(--fs-1);
+  color: var(--t-3);
   white-space: nowrap;
 }
 .meta-v {
-  font-size: 13px;
-  color: #dcefff;
+  font-size: var(--fs-3);
+  color: var(--t-0);
   white-space: nowrap;
-  letter-spacing: 0.02em;
 }
 .meta-v.is-ok { color: var(--ok); }
 .meta-v.is-bad { color: var(--bad); }
 
-.topright { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
+.topright { margin-left: auto; display: flex; align-items: center; gap: var(--s-4); flex: none; }
 
+/* 連線狀態：圓角膠囊＋暖底，靠顏色與圓點形狀區分 */
 .conn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 11px 5px 9px;
-  border-radius: 999px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(46, 230, 255, 0.3);
-  background: rgba(46, 230, 255, 0.07);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  gap: var(--s-2);
+  padding: 6px var(--s-3) 6px var(--s-2);
+  border-radius: var(--r-1);
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: var(--fs-2);
+  color: var(--t-1);
   white-space: nowrap;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.conn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; }
-.conn--live { border-color: rgba(57, 242, 138, 0.42); background: rgba(57, 242, 138, 0.10); color: #c8ffe0; }
-.conn--live .conn-dot { background: var(--ok); box-shadow: 0 0 9px var(--ok); animation: hudPulse 1.6s ease-in-out infinite; }
-.conn--poll { border-color: rgba(255, 207, 61, 0.42); background: rgba(255, 207, 61, 0.10); color: #ffeeb5; }
-.conn--poll .conn-dot { background: var(--warn); box-shadow: 0 0 9px var(--warn); animation: hudPulse 1.1s ease-in-out infinite; }
-.conn--wait { border-color: rgba(125, 146, 173, 0.35); background: rgba(125, 146, 173, 0.10); color: #c7d6e6; }
-.conn--wait .conn-dot { background: var(--muted); box-shadow: none; animation: hudBlink 1s steps(2, start) infinite; }
-.conn--bad { border-color: rgba(255, 77, 103, 0.5); background: rgba(255, 77, 103, 0.12); color: #ffd0d6; }
-.conn--bad .conn-dot { background: var(--bad); box-shadow: 0 0 9px var(--bad); }
+.conn-dot { width: 7px; height: 7px; border-radius: var(--r-dot); background: var(--t-3); flex: none; }
+.conn--live { border-color: var(--ok-line); color: var(--ok); background: var(--ok-tint); }
+.conn--live .conn-dot { background: var(--ok); box-shadow: 0 0 8px rgba(63, 214, 159, 0.55); animation: connBeat 2.4s var(--ease) infinite; }
+.conn--poll { border-color: var(--warn-line); color: var(--warn); background: var(--warn-tint); }
+.conn--poll .conn-dot { background: var(--warn); }
+.conn--wait { border-color: var(--edge-soft); color: var(--t-2); }
+.conn--wait .conn-dot { background: var(--t-3); animation: connBlink 1s steps(2, start) infinite; }
+.conn--bad { border-color: var(--bad-line); color: var(--bad); background: var(--bad-tint); }
+.conn--bad .conn-dot { background: var(--bad); }
 
-.uptime { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
-.uptime-k { font-size: 9px; letter-spacing: 0.16em; color: var(--muted-2); }
-.uptime-v { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: 0.05em; }
+.uptime { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.uptime-k { font-size: var(--fs-1); color: var(--t-3); }
+.uptime-v { font-family: var(--display); font-size: var(--fs-3); font-weight: 600; color: var(--t-0); font-variant-numeric: tabular-nums; }
 
 .lastupd {
-  font-size: 10.5px;
-  color: var(--muted-2);
-  padding-left: 13px;
-  border-left: 1px solid rgba(64, 226, 255, 0.14);
+  font-size: var(--fs-1);
+  color: var(--t-3);
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--edge-soft);
   white-space: nowrap;
 }
-.lastupd .mono { color: #a9c6dd; font-size: 11px; }
+.lastupd .mono { color: var(--t-2); font-size: var(--fs-2); }
 
 /* =========================================================================
-   3. 統計卡片列
+   3. 統計列：一扇玻璃上的七格儀表，不是七張卡
+      分隔線用偽元素畫在格的左缘／上缘，所以換到任何欄數都不會露出外框線。
    ========================================================================= */
-.cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+/* 七格不再等寬：寬度按內容需要分配，數值不必為了塞進去而縮小。 */
+.cards {
+  display: grid;
+  grid-template-columns: 1.15fr 0.8fr 1.25fr 1.25fr 1.3fr 1.2fr 0.9fr;
+  gap: 0;
+  border-radius: var(--r-2);
+  border: 1px solid var(--edge-soft);
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
+  overflow: hidden;
+}
 
 .card {
   position: relative;
   min-width: 0;
-  min-height: 74px;
-  padding: 11px 12px 10px 15px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background:
-    linear-gradient(145deg, rgba(21, 34, 58, 0.84), rgba(8, 14, 27, 0.96)),
-    var(--panel-lo);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 8px 24px rgba(0, 0, 0, 0.28);
-  overflow: hidden;
-  transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+  min-height: 84px;
+  padding: var(--s-3) var(--s-3) var(--s-2);
+  background-color: var(--cell);
+  transition: background-color var(--dur) var(--ease);
 }
-.card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(46, 230, 255, 0.26);
-  background: linear-gradient(145deg, rgba(24, 43, 70, 0.92), rgba(8, 14, 27, 0.97));
-}
-.card::before {
+.card:hover { background-color: #221732; }
+/* 桌面是單列：第二格起畫左分隔線 */
+.card + .card::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(46, 230, 255, 0.55);
+  left: 0; top: 0; bottom: 0;
+  width: 1px;
+  background: var(--scribe);
 }
-.card--ok::before { background: var(--ok); box-shadow: 0 0 10px rgba(57, 242, 138, 0.5); }
-.card--bad { border-color: rgba(255, 77, 103, 0.34); }
-.card--bad::before { background: var(--bad); box-shadow: 0 0 10px rgba(255, 77, 103, 0.55); }
+
+/* 狀態不靠發光條：card--ok / card--bad 給一條上緣色線與一層極淡的底色，
+   JS 切換的類別名稱不變。 */
+/* 底色與狀態層分開寫：用同一個 background 簡寫會讓 :hover 蓋掉狀態色，
+   拆成 color（底／hover）與 image（狀態層）就不會互相抵消。 */
+.card--ok { background-image: linear-gradient(var(--ok-tint), var(--ok-tint)); }
+.card--ok::after,
+.card--bad::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+}
+.card--ok::after { background: var(--ok); }
+.card--bad { background-image: linear-gradient(var(--bad-tint), var(--bad-tint)); }
+.card--bad::after { background: var(--bad); }
 
 .card-k {
-  font-size: 9.5px;
-  letter-spacing: 0.15em;
-  color: var(--muted);
+  font-size: var(--fs-1);
+  color: var(--t-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card-v { margin-top: 5px; display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.card-v { margin-top: var(--s-1); display: flex; align-items: baseline; gap: var(--s-1); min-width: 0; }
+/* 尺寸 = 重要性，不是塞不塞得下。
+   fs-6 只有線上人數；fs-4 是「現在正在發生的速率」；
+   fs-3 是只會遞增的累計值與參考資訊。 */
 .card-v > .mono {
-  font-size: 21px;
+  font-size: var(--fs-4);
   font-weight: 600;
-  line-height: 1.1;
-  color: #fff;
-  letter-spacing: 0.01em;
+  line-height: var(--lh-num);
+  letter-spacing: -0.01em;
+  color: var(--t-0);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card-v--sm > .mono { font-size: 14px; }
-.unit { font-size: 10px; color: var(--muted-2); letter-spacing: 0.06em; white-space: nowrap; }
-/* 「進 / 出」這種兩數值卡片在 1440 寬會被 ellipsis 截掉，縮小一級並用等寬數字對齊 */
-#cardPps .card-v > .mono,
-#cardTraffic .card-v > .mono,
-#cardTotal .card-v > .mono {
-  font-size: 16px;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-#cardTotal .card-v > .mono { font-size: 15.5px; }
+#cardPlayers .card-v > .mono { font-size: var(--fs-6); color: var(--t-0); }
+#cardTotal .card-v > .mono,
+.card-v--sm > .mono { font-size: var(--fs-3); }
+.unit { font-size: var(--fs-1); color: var(--t-3); white-space: nowrap; }
 .card-s {
-  margin-top: 4px;
-  font-size: 10px;
-  color: var(--muted-2);
+  margin-top: var(--s-1);
+  font-size: var(--fs-1);
+  color: var(--t-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.card-triple { margin-top: 5px; display: flex; gap: 12px; }
+.card-triple { margin-top: var(--s-1); display: flex; gap: var(--s-4); }
 .trip { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.trip b { font-size: 16px; font-weight: 600; line-height: 1.15; color: #fff; }
-.trip span { font-size: 9px; color: var(--muted-2); white-space: nowrap; }
-.trip b.is-bad { color: var(--bad); text-shadow: 0 0 12px rgba(255, 77, 103, 0.5); }
+.trip b { font-size: var(--fs-3); font-weight: 600; line-height: var(--lh-num); color: var(--t-0); font-variant-numeric: tabular-nums; }
+.trip span { font-size: var(--fs-1); color: var(--t-3); white-space: nowrap; }
+.trip b.is-bad { color: var(--bad); }
 
 /* =========================================================================
-   4. 面板通用
+   4. 面板通用（厚玻璃：14px 圓角、一條暖亮線、一個柔影）
    ========================================================================= */
 .panel {
   position: relative;
@@ -307,65 +388,126 @@ body::after {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, rgba(15, 25, 44, 0.58), transparent 28%),
-    linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  border-radius: var(--r-2);
+  border: 1px solid var(--edge-soft);
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
   overflow: hidden;
-}
-/* 青色左側強調條（配合參考 HUD 風格） */
-.panel::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  z-index: 1;
-  background: linear-gradient(180deg, rgba(46, 230, 255, 0.9), rgba(46, 230, 255, 0.10));
-  box-shadow: 0 0 14px rgba(46, 230, 255, 0.35);
 }
 .panel-head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 12px 7px 14px;
-  border-bottom: 1px solid var(--line-soft);
-  background: linear-gradient(90deg, rgba(46, 230, 255, 0.07), transparent 62%);
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--edge-soft);
+  background: var(--glass-head);
 }
-.panel-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.13em; color: #cfe9f8; white-space: nowrap; }
-.panel-note { font-size: 10px; color: var(--muted); letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.panel-hint { font-size: 9.5px; color: var(--muted-2); letter-spacing: 0.03em; white-space: nowrap; }
+/* 中文不加字距：tracking 在 CJK 是斷字不是排版。
+   標題用 DIN 系字體與 600 權重分層，不比內文小。 */
+.panel-title { font-family: var(--display); font-size: var(--fs-3); font-weight: 600; color: var(--t-0); white-space: nowrap; letter-spacing: 0.01em; }
+.panel-note { font-size: var(--fs-1); color: var(--t-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-hint { font-size: var(--fs-1); color: var(--t-3); white-space: nowrap; }
 .spacer { flex: 1 1 auto; }
 .badge {
   font-family: var(--mono);
-  font-size: 10px;
-  color: #bfe9ff;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(46, 230, 255, 0.28);
-  background: rgba(46, 230, 255, 0.09);
-  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-1);
+  color: var(--t-1);
+  padding: 2px var(--s-2);
+  border-radius: var(--r-1);
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.04);
   white-space: nowrap;
 }
 
 /* =========================================================================
    5. 玩家列表
    ========================================================================= */
+/* 只給螢幕閱讀器：不佔位、不被裁掉 */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 搜尋框：欄位是「嵌進玻璃的槽」，所以用實色而不是再疊一層半透明 */
+.player-search { flex: 0 1 260px; min-width: 150px; display: flex; }
+.player-search input {
+  width: 100%;
+  padding: 5px var(--s-2) 5px var(--s-3);
+  border-radius: var(--r-1);
+  border: 1px solid var(--edge);
+  background: #150e1c;
+  color: var(--t-0);
+  font-family: var(--sans);
+  font-size: var(--fs-2);
+  line-height: 1.4;
+  transition: border-color var(--dur) var(--ease);
+}
+.player-search input::placeholder { color: var(--t-3); }
+.player-search input:hover { border-color: rgba(255, 206, 176, 0.22); }
+
+/* 狀態摘要：五個類別計數排成一條，不另外鋪玻璃——
+   它屬於玩家列表面板的一部分，不是一張新卡。 */
+.status-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  flex-wrap: wrap;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--edge-soft);
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-1);
+  color: var(--t-2);
+  white-space: nowrap;
+}
+.status-item i { width: 6px; height: 6px; border-radius: var(--r-dot); background: var(--t-3); flex: none; }
+.status-item b { font-size: var(--fs-2); font-weight: 600; color: var(--t-0); font-variant-numeric: tabular-nums; }
+.status-item--walk i { background: var(--ok); }
+.status-item--car i { background: var(--car); }
+.status-item--air i { background: var(--air); }
+.status-item--dead i { background: var(--bad); }
+.status-item--idle i { background: var(--t-3); }
+
+/* 篩選沒有結果（有玩家，只是全被搜尋擋掉） */
+.filter-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  padding: var(--s-5) var(--s-4);
+}
+.filter-empty[hidden] { display: none; }
+.filter-empty-t { font-family: var(--display); font-size: var(--fs-3); font-weight: 600; color: var(--t-0); }
+.filter-empty-s { font-size: var(--fs-2); color: var(--t-3); }
+
 .table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 0 8px 6px 12px;
+  padding: 0 var(--s-2) var(--s-2) var(--s-3);
 }
-.table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
-.table-wrap::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
-.table-wrap::-webkit-scrollbar-thumb { background: rgba(46, 230, 255, 0.22); border-radius: 4px; }
+.table-wrap::-webkit-scrollbar { width: 9px; height: 9px; }
+.table-wrap::-webkit-scrollbar-track { background: transparent; }
+.table-wrap::-webkit-scrollbar-thumb { background: rgba(255, 214, 190, 0.16); border-radius: var(--r-1); border: 2px solid transparent; background-clip: padding-box; }
+.table-wrap::-webkit-scrollbar-thumb:hover { background: rgba(255, 214, 190, 0.28); background-clip: padding-box; }
 
-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+/* min-width 讓窄螢幕改成橫向捲動，而不是把九欄壓進 366px 全部 ellipsis */
+table { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 col.c-id { width: 5%; }
 col.c-name { width: 14%; }
 col.c-addr { width: 15%; }
@@ -380,64 +522,71 @@ thead th {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 7px 8px;
-  background: #0b1524;
-  border-bottom: 1px solid rgba(64, 226, 255, 0.16);
-  font-size: 9.5px;
+  padding: var(--s-2) var(--s-2);
+  background: var(--head);
+  border-bottom: 1px solid var(--edge);
+  font-size: var(--fs-1);
   font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--muted);
+  color: var(--t-2);
   text-align: left;
   white-space: nowrap;
 }
 tbody td {
-  padding: 6px 8px;
-  font-size: 12px;
-  color: #dceaf6;
-  border-bottom: 1px solid rgba(64, 226, 255, 0.06);
+  padding: 8px var(--s-2);
+  font-size: var(--fs-2);
+  color: var(--t-1);
+  border-bottom: 1px solid var(--edge-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-tbody tr:hover td { background: rgba(46, 230, 255, 0.05); }
-tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
+tbody tr:hover td { background: var(--rise); }
+tbody tr.is-dead td { background: var(--bad-tint); }
 
-.td-id { font-family: var(--mono); color: #9fd8ee; }
-.td-name { font-weight: 600; color: #fff; }
-.td-addr { font-family: var(--mono); font-size: 11px; color: #93b3cc; }
-.td-pos { font-family: var(--mono); color: #c9e6f5; letter-spacing: -0.01em; }
-.td-spd { font-family: var(--mono); color: #c9e6f5; }
-.dim { color: var(--muted-2); }
-.num-warn { color: var(--warn); font-family: var(--mono); }
-.num-bad { color: var(--bad); font-family: var(--mono); }
-.num-ok { color: var(--ok); font-family: var(--mono); }
+/* 欄序由 createRow() 固定：id name addr pos spd hp st onl idle
+   數值欄（pos spd hp onl idle）右對齊，標籤欄（name addr st）左對齊。 */
+th:nth-child(4), td:nth-child(4),
+th:nth-child(5), td:nth-child(5),
+th:nth-child(6), td:nth-child(6),
+th:nth-child(8), td:nth-child(8),
+th:nth-child(9), td:nth-child(9) { text-align: right; }
+
+.td-id { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--t-2); }
+.td-name { font-weight: 600; color: var(--t-0); }
+.td-addr { font-family: var(--mono); font-size: var(--fs-1); color: var(--t-3); }
+.td-pos { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--t-1); }
+.td-spd { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--t-1); }
+.td-idle { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--t-1); }
+.dim { color: var(--t-3); }
+.num-warn { color: var(--warn); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.num-bad { color: var(--bad); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.num-ok { color: var(--ok); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
+  gap: var(--s-1);
+  padding: 2px var(--s-2);
+  border-radius: var(--r-1);
   border: 1px solid transparent;
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   line-height: 1.5;
-  letter-spacing: 0.04em;
 }
-.chip i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
-.chip--walk { color: var(--ok); background: rgba(57, 242, 138, 0.10); border-color: rgba(57, 242, 138, 0.30); }
-.chip--car { color: var(--car); background: rgba(77, 163, 255, 0.10); border-color: rgba(77, 163, 255, 0.30); }
-.chip--dead { color: var(--bad); background: rgba(255, 77, 103, 0.12); border-color: rgba(255, 77, 103, 0.34); }
-.chip--air { color: var(--air); background: rgba(198, 107, 255, 0.10); border-color: rgba(198, 107, 255, 0.30); }
-.chip--idle { color: #8ea6bd; background: rgba(142, 166, 189, 0.10); border-color: rgba(142, 166, 189, 0.25); }
+.chip i { width: 5px; height: 5px; border-radius: var(--r-dot); background: currentColor; flex: none; }
+.chip--walk { color: var(--ok); background: var(--ok-tint); border-color: var(--ok-line); }
+.chip--car { color: var(--car); background: var(--car-tint); border-color: var(--car-line); }
+.chip--dead { color: var(--bad); background: var(--bad-tint); border-color: var(--bad-line); }
+.chip--air { color: var(--air); background: var(--air-tint); border-color: var(--air-line); }
+.chip--idle { color: var(--t-2); background: var(--n-tint); border-color: var(--edge-soft); }
 
-.hp { display: flex; align-items: center; gap: 6px; }
+.hp { display: flex; align-items: center; gap: var(--s-2); }
 .hp-bar {
   position: relative;
   flex: 1 1 auto;
   height: 5px;
-  min-width: 18px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  min-width: 20px;
+  border-radius: var(--r-1);
+  background: var(--slot);
   overflow: hidden;
 }
 .hp-bar i {
@@ -446,15 +595,18 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   top: 0;
   bottom: 0;
   width: 0;
-  border-radius: 3px;
+  border-radius: var(--r-1);
   background: var(--ok);
-  transition: width 0.18s linear;
+  /* 這是數值補間，不是裝飾動效：線性、180ms、只動 width */
+  transition: width var(--dur-2) linear;
 }
 .hp-bar i.mid { background: var(--warn); }
 .hp-bar i.low { background: var(--bad); }
-.hp-val { font-family: var(--mono); font-size: 11.5px; color: #dceaf6; min-width: 24px; text-align: right; flex: none; }
+.hp-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-2); color: var(--t-1); min-width: 28px; text-align: right; flex: none; }
 
-/* 空狀態 */
+/* 空狀態：等待中的圖，不是等待中的動畫。
+   面板會開好幾個小時，無限扩散波在周邊視覺上永遠是事件；
+   「有沒有在收資料」已由右上膠囊負責。 */
 .empty {
   flex: 1 1 auto;
   min-height: 0;
@@ -462,34 +614,34 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 16px;
+  gap: var(--s-2);
+  padding: var(--s-4);
 }
 .empty[hidden] { display: none; }
-.radar { position: relative; width: 54px; height: 54px; margin-bottom: 2px; }
+.radar { position: relative; width: 46px; height: 46px; margin-bottom: var(--s-2); }
 .radar::before {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: var(--r-dot);
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
+  box-shadow: 0 0 8px rgba(255, 166, 77, 0.5);
 }
+/* 三圈靜止同心圓（JS 建的三個 span 仍在，只是不再波動） */
 .radar span {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(46, 230, 255, 0.35);
-  animation: radarWave 2.6s ease-out infinite;
+  border-radius: var(--r-dot);
+  border: 1px solid var(--edge);
 }
-.radar span:nth-child(2) { animation-delay: 0.85s; }
-.radar span:nth-child(3) { animation-delay: 1.7s; }
-.empty-t { font-size: 15px; letter-spacing: 0.14em; color: #cfe9f8; }
-.empty-s { font-size: 11px; letter-spacing: 0.03em; color: var(--muted-2); }
+.radar span:nth-child(2) { inset: 9px; }
+.radar span:nth-child(3) { inset: 18px; }
+.empty-t { font-family: var(--display); font-size: var(--fs-3); font-weight: 600; color: var(--t-0); }
+.empty-s { font-size: var(--fs-2); color: var(--t-3); text-align: center; }
 
 /* =========================================================================
    6. 小地圖 / 歷史曲線
@@ -506,18 +658,19 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   flex: none;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 5px 12px 7px 14px;
-  border-top: 1px solid var(--line-soft);
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--edge-soft);
+  background: var(--glass-head);
   flex-wrap: wrap;
 }
-.lg { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: #a9c6dd; white-space: nowrap; }
-.lg i { width: 7px; height: 7px; border-radius: 50%; background: #8ea6bd; flex: none; }
-.lg--walk i { background: var(--ok); box-shadow: 0 0 6px rgba(57, 242, 138, 0.7); }
-.lg--car i { background: var(--car); box-shadow: 0 0 6px rgba(77, 163, 255, 0.7); }
-.lg--dead i { background: var(--bad); box-shadow: 0 0 6px rgba(255, 77, 103, 0.7); }
-.lg--air i { background: var(--air); box-shadow: 0 0 6px rgba(198, 107, 255, 0.7); }
-.lg-note { font-size: 9.5px; color: var(--muted-2); letter-spacing: 0.02em; margin-left: auto; white-space: nowrap; }
+.lg { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-1); color: var(--t-2); white-space: nowrap; }
+.lg i { width: 7px; height: 7px; border-radius: var(--r-dot); background: var(--t-3); flex: none; }
+.lg--walk i { background: var(--ok); }
+.lg--car i { background: var(--car); }
+.lg--dead i { background: var(--bad); }
+.lg--air i { background: var(--air); }
+.lg-note { font-size: var(--fs-1); color: var(--t-3); margin-left: auto; white-space: nowrap; }
 
 .chart-wrap { position: relative; flex: 1 1 auto; min-height: 76px; }
 #chartCanvas {
@@ -536,45 +689,39 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 5px 8px 8px 12px;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
 }
-.events-scroll::-webkit-scrollbar { width: 8px; }
-.events-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
-.events-scroll::-webkit-scrollbar-thumb { background: rgba(46, 230, 255, 0.22); border-radius: 4px; }
+.events-scroll::-webkit-scrollbar { width: 9px; }
+.events-scroll::-webkit-scrollbar-track { background: transparent; }
+.events-scroll::-webkit-scrollbar-thumb { background: rgba(255, 214, 190, 0.16); border-radius: var(--r-1); border: 2px solid transparent; background-clip: padding-box; }
 
-.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .ev {
   display: grid;
-  grid-template-columns: 52px 42px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 5px;
-  border-left: 2px solid transparent;
-  background: rgba(255, 255, 255, 0.022);
-}
-.ev--new { animation: evIn 0.3s ease-out; }
-.ev-time { font-family: var(--mono); font-size: 10.5px; color: #8fb0c9; letter-spacing: 0.02em; }
-.ev-tag {
-  font-size: 10px;
-  text-align: center;
-  padding: 1px 0;
-  border-radius: 3px;
-  letter-spacing: 0.06em;
-  border: 1px solid transparent;
+  grid-template-columns: 58px 44px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 6px var(--s-2);
+  border-bottom: 1px solid var(--edge-soft);
 }
 .ev-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ev-text { font-size: 11.5px; color: #e2f0fb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-addr { font-family: var(--mono); font-size: 9.5px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-time { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-1); color: var(--t-3); }
+.ev-tag {
+  font-size: var(--fs-1);
+  text-align: center;
+  padding: 1px 0;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+}
+.ev-text { font-size: var(--fs-2); color: var(--t-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-addr { font-family: var(--mono); font-size: var(--fs-1); color: var(--t-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.ev--join { border-left-color: rgba(57, 242, 138, 0.55); }
-.ev--join .ev-tag { color: var(--ok); background: rgba(57, 242, 138, 0.12); border-color: rgba(57, 242, 138, 0.30); }
-.ev--leave { border-left-color: rgba(255, 207, 61, 0.55); }
-.ev--leave .ev-tag { color: var(--warn); background: rgba(255, 207, 61, 0.12); border-color: rgba(255, 207, 61, 0.30); }
-.ev--reject { border-left-color: rgba(255, 77, 103, 0.6); }
-.ev--reject .ev-tag { color: var(--bad); background: rgba(255, 77, 103, 0.12); border-color: rgba(255, 77, 103, 0.32); }
-.ev--other { border-left-color: rgba(142, 166, 189, 0.45); }
-.ev--other .ev-tag { color: #8ea6bd; background: rgba(142, 166, 189, 0.12); border-color: rgba(142, 166, 189, 0.25); }
+/* 語意只落在標籤上：左側 2px 彩條是日誌工具的習慣，
+   但在 50 筆的清單裡它讓每一列看起來一樣重。 */
+.ev--join .ev-tag { color: var(--ok); background: var(--ok-tint); border-color: var(--ok-line); }
+.ev--leave .ev-tag { color: var(--warn); background: var(--warn-tint); border-color: var(--warn-line); }
+.ev--reject .ev-tag { color: var(--bad); background: var(--bad-tint); border-color: var(--bad-line); }
+.ev--other .ev-tag { color: var(--t-2); background: var(--n-tint); border-color: var(--edge-soft); }
 
 .events-empty {
   display: flex;
@@ -582,35 +729,59 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   justify-content: center;
   height: 100%;
   min-height: 80px;
-  font-size: 11.5px;
-  letter-spacing: 0.1em;
-  color: var(--muted-2);
+  font-size: var(--fs-2);
+  color: var(--t-3);
 }
 .events-empty[hidden] { display: none; }
 
 /* =========================================================================
-   8. 動畫
+   8. 動態與焦點
+      全站只有三個動畫：天空沉降（一次性）、連線心跳（承載資訊）、
+      新事件浮現（一次性 180ms）。半徑、縮放、位移都不動。
    ========================================================================= */
-@keyframes hudPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.8); }
+@keyframes connBeat {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
-@keyframes hudBlink {
+@keyframes connBlink {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0.25; }
 }
-@keyframes radarWave {
-  0% { transform: scale(0.35); opacity: 0.9; }
-  70% { opacity: 0.15; }
-  100% { transform: scale(1); opacity: 0; }
-}
 @keyframes evIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0.25; }
+  to { opacity: 1; }
 }
+.ev--new { animation: evIn var(--dur-2) var(--ease); }
+
+/* 這頁沒有按鈕、沒有連結、沒有輸入框，唯一可聚焦的是兩個滾動容器。 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-1);
+}
+.table-wrap:focus-visible,
+.events-scroll:focus-visible { outline-offset: -2px; }
 
 /* =========================================================================
-   9. 響應式（1280x800 為主；窄螢幕改為可捲動堆疊）
+   9. 網路狀態提示（純 CSS，由 JS 已在維護的 conn--* 類別推導）
+      冷啟動時七格全是「—」，跟伺服器掛掉看起來一模一樣。
+      這裡把「還沒收到資料」與「收不到資料」分成兩件事說。
+      :has() 不支援時整段失效、頁面回到原狀，不會更糟。
+   ========================================================================= */
+.netstate { display: none; flex: 1 1 100%; padding: var(--s-2) var(--s-3); border-radius: var(--r-1); font-size: var(--fs-2); }
+.netstate strong { font-weight: 600; color: var(--t-1); }
+body:has(.conn--wait) .netstate--boot { display: block; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--edge-soft); color: var(--t-2); }
+body:has(.conn--bad) .netstate--down { display: block; background: var(--bad-tint); border: 1px solid var(--bad-line); color: var(--bad); }
+body:has(.conn--bad) .netstate--down strong { color: var(--bad); }
+/* 連線中時，占位的「—」降為第三階，避免被讀成真的零 */
+body:has(.conn--wait) .card-v > .mono,
+body:has(.conn--wait) .trip b,
+body:has(.conn--wait) .meta-v { color: var(--t-3); }
+
+/* =========================================================================
+   10. 響應式
+       1440 / 1024 是文件給的兩檔視窗尺寸；390 是手機。
+       統計列在任何欄數下都靠偽元素分隔，所以換欄數不會露出外框線。
    ========================================================================= */
 @media (max-width: 1420px) {
   .panel-hint { display: none; }
@@ -618,37 +789,76 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
 @media (max-width: 1240px) {
   .brand-sub { display: none; }
   .meta.opt { display: none; }
-  .lg-note { font-size: 9px; }
+  .lg-note { display: none; }
+  .app { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(258px, 0.58fr); }
 }
+/* 1080：三欄站不住，整頁改單欄堆疊，統計列 4+3 兩列 */
 @media (max-width: 1080px) {
   body { overflow: auto; }
   .app {
     height: auto;
     min-height: 100vh;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: none;
     grid-auto-rows: auto;
-    padding: 12px;
-    gap: 10px;
+    padding: var(--s-3);
+    gap: var(--s-2);
   }
   .topbar, .cards, .table-panel, .events-panel, .map-panel, .chart-panel {
     grid-column: 1 / -1;
     grid-row: auto;
   }
-  .topbar { flex-wrap: wrap; gap: 12px; }
-  .topright { margin-left: 0; width: 100%; }
-  .cards { grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); }
-  .table-panel { min-height: 320px; max-height: 460px; }
-  .map-panel { height: 300px; }
-  .chart-panel { height: 260px; }
-  .events-panel { min-height: 300px; max-height: 420px; }
+  .topbar { flex-wrap: wrap; gap: var(--s-3); }
+  .topright { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* 兩列（1–4 / 5–7）：每列首格不要左分隔線，第二列用上缘分隔 */
+  .cards > .card:nth-child(4n+1)::before { display: none; }
+  .cards > .card:nth-child(n+5) { box-shadow: inset 0 1px 0 var(--scribe); }
+  .table-panel { min-height: 340px; max-height: 480px; }
+  .map-panel { height: 320px; }
+  .chart-panel { height: 280px; }
+  .events-panel { min-height: 320px; max-height: 440px; }
+}
+@media (max-width: 720px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 四列兩欄：奇數格是每列首格，左線收起；第 3 格起補上缘分隔 */
+  .cards > .card:nth-child(odd)::before { display: none; }
+  .cards > .card:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--scribe); }
+  .topmeta { gap: var(--s-3); flex: 1 1 auto; flex-wrap: wrap; }
+  .meta { padding-left: var(--s-2); }
+  .brand-txt h1 { font-size: var(--fs-3); }
+  .card-v > .mono { font-size: var(--fs-3); }
+  #cardPlayers .card-v > .mono { font-size: var(--fs-5); }
+  .card-triple { gap: var(--s-3); }
+  .map-panel { height: 280px; }
+  .chart-panel { height: 240px; }
+  .table-panel, .events-panel { min-height: 300px; max-height: 420px; }
+}
+/* 390：九欄表格不再壓成 ellipsis 糊，改成容器內橫捲 */
+@media (max-width: 480px) {
+  .app { padding: var(--s-2); }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .card::before { display: none; }
+  .cards > .card:nth-child(n+2) { box-shadow: inset 0 1px 0 var(--scribe); }
+  .topbar { gap: var(--s-2); padding: var(--s-2) var(--s-3); }
+  .topmeta { width: 100%; }
+  .meta:first-child { padding-left: 0; border-left: 0; }
+  .lastupd { border-left: 0; padding-left: 0; }
+  .table-wrap { padding-right: var(--s-2); }
+  .ev { grid-template-columns: 52px 40px minmax(0, 1fr); }
 }
 @media (max-height: 700px) and (min-width: 1081px) {
   .app { grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 0.92fr); }
-  .card-v > .mono { font-size: 18px; }
+  .card { min-height: 68px; padding: var(--s-2) var(--s-3); }
+  #cardPlayers .card-v > .mono { font-size: var(--fs-5); }
 }
+/* 縮減動態：天空沉降、心跳與新事件浮現全關掉，血量條改成瞬時到位 */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
 </style>
 </head>
@@ -661,7 +871,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       <div class="brand-mark" aria-hidden="true"></div>
       <div class="brand-txt">
         <h1>GTA6Coop <span class="thin">伺服器</span></h1>
-        <div class="brand-sub">SERVER STATUS · 即時監控面板</div>
+        <div class="brand-sub">UDP 中繼伺服器 · 即時遙測面板</div>
       </div>
     </div>
 
@@ -681,7 +891,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     </div>
 
     <div class="topright">
-      <div class="conn conn--wait" id="connCapsule" title="連線狀態">
+      <div class="conn conn--wait" id="connCapsule" title="連線狀態" role="status" aria-live="polite">
         <span class="conn-dot" aria-hidden="true"></span>
         <span class="conn-txt" id="connText">連線中…</span>
       </div>
@@ -691,6 +901,10 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       </div>
       <div class="lastupd">最後更新：<span class="mono" id="lastUpdate">—</span></div>
     </div>
+
+    <!-- 由 conn--* 類別推導的狀態列；尚未收到資料 ≠ 收不到資料 -->
+    <div class="netstate netstate--boot">尚未收到第一筆快照。<strong>面板已就緒</strong>，等中繼伺服器送出資料；若長時間停留在此，看 <span class="mono">%LOCALAPPDATA%\GTA6Coop\server.log</span>。</div>
+    <div class="netstate netstate--down">輪詢連續失敗 3 次以上：<strong>面板收不到資料</strong>。UDP 中繼不受影響，朋友仍能連線；先確認 8080 沒被別的程式佔用。</div>
   </header>
 
   <!-- ============ 2. 統計卡片列 ============ -->
@@ -742,9 +956,21 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       <span class="panel-title">玩家列表</span>
       <span class="badge" id="playerCount">0 / —</span>
       <span class="spacer"></span>
-      <span class="panel-hint">依 playerId 排序 · 以 playerId 為 key 增量更新</span>
+      <label class="player-search">
+        <span class="sr-only">搜尋玩家</span>
+        <input id="playerSearch" type="search" placeholder="搜尋暱稱、ID 或位址" autocomplete="off" spellcheck="false" aria-describedby="playerSortHint" />
+      </label>
+      <span class="panel-hint" id="playerSortHint">依 playerId 排序</span>
     </div>
-    <div class="table-wrap" id="tableWrap">
+    <!-- 狀態摘要：五個類別計數，顏色與下方徽章同一套語彙，所以看板上不用讀字也知道誰在車上 -->
+    <div class="status-strip" aria-label="玩家狀態摘要">
+      <span class="status-item status-item--walk"><i></i>步行 <b class="mono" id="statusWalk">0</b></span>
+      <span class="status-item status-item--car"><i></i>車上 <b class="mono" id="statusCar">0</b></span>
+      <span class="status-item status-item--air"><i></i>空中 <b class="mono" id="statusAir">0</b></span>
+      <span class="status-item status-item--dead"><i></i>死亡 <b class="mono" id="statusDead">0</b></span>
+      <span class="status-item status-item--idle"><i></i>待命 <b class="mono" id="statusIdle">0</b></span>
+    </div>
+    <div class="table-wrap" id="tableWrap" tabindex="0" role="region" aria-label="玩家列表，可用方向鍵捲動">
       <table id="playerTable">
         <colgroup>
           <col class="c-id" /><col class="c-name" /><col class="c-addr" /><col class="c-pos" />
@@ -766,6 +992,11 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
         <tbody id="playerBody"></tbody>
       </table>
     </div>
+    <!-- 有玩家但一個都不符合搜尋：這和「沒人上線」是兩件事，所以要分開說 -->
+    <div class="filter-empty" id="playersFilterEmpty" hidden>
+      <div class="filter-empty-t">沒有符合的玩家</div>
+      <div class="filter-empty-s">清掉上方的搜尋框就會看到全部玩家</div>
+    </div>
     <div class="empty" id="playersEmpty" hidden>
       <div class="radar" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="empty-t">等待玩家加入…</div>
@@ -781,9 +1012,9 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       <span class="spacer"></span>
       <span class="panel-hint">最新在上 · 上限 50 筆</span>
     </div>
-    <div class="events-scroll" id="eventsScroll">
-      <div class="events-empty" id="eventsEmpty">尚無事件</div>
-      <ul class="events" id="eventsList"></ul>
+    <div class="events-scroll" id="eventsScroll" tabindex="0" role="region" aria-label="事件記錄，可用方向鍵捲動">
+      <div class="events-empty" id="eventsEmpty">尚無事件。加入、離開、逾時與被拒絕的連線會出現在這裡。</div>
+      <ul class="events" id="eventsList" aria-live="polite" aria-relevant="additions"></ul>
     </div>
   </section>
 
@@ -838,19 +1069,34 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   var MAP_MIN_SPAN = 160;        // 最小可見世界範圍（m）：單人時不會被撐滿
   var GRID_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000];
 
+  /* canvas 讀不到 CSS 自訂屬性，所以這裡是 :root 色票的第二份副本。
+     兩邊要一起改 —— :root 的註解也指回這一段。原本還有 ~25 個散落的
+     rgba 字串直接寫在繪圖程式碼裡，現在全部收進這張表，改色只動兩處。 */
+  /* 畫布色票與 CSS 令牌同值（見 :root）：小地圖與曲線畫在玻璃上，
+     所以底是比 cell 再暗一階的實色，讀起來是嵌進玻璃的。 */
   var COL = {
-    ok: '#39f28a',
-    warn: '#ffcf3d',
-    bad: '#ff4d67',
-    accent: '#2ee6ff',
-    car: '#4da3ff',
-    air: '#c66bff',
-    muted: '#7d92ad',
-    muted2: '#54677e',
-    grid: 'rgba(70, 190, 225, 0.13)',
-    gridStrong: 'rgba(70, 205, 240, 0.26)',
-    axis: 'rgba(64, 226, 255, 0.16)',
-    plotBg: 'rgba(4, 9, 17, 0.92)'
+    ok: '#3fd69f',         /* 薄荷：步行 */
+    warn: '#ffd166',       /* 琥珀 */
+    bad: '#ff4d6d',        /* 玫紅：死亡 */
+    accent: '#ffa64d',     /* 餘燼：即時 */
+    car: '#5ec8f0',        /* 天藍：車上 */
+    air: '#b69bf0',        /* 長春花：空中 */
+    strong: '#f6edf9',     /* t-0 */
+    body: '#d9cbe2',       /* t-1 */
+    muted: '#ab97b8',      /* t-2 */
+    muted2: '#9780a6',     /* t-3 */
+    panel: '#1b1224',      /* cell */
+    raised: '#241a2e',     /* head */
+    hair: 'rgba(255, 206, 176, 0.13)',
+    hairSoft: 'rgba(255, 206, 176, 0.07)',
+    grid: 'rgba(217, 203, 226, 0.08)',
+    gridStrong: 'rgba(217, 203, 226, 0.18)',
+    axis: 'rgba(255, 206, 176, 0.16)',
+    plotBg: '#150e1c',     /* 比 cell 再暗一階 */
+    chipBg: 'rgba(15, 9, 20, 0.90)',
+    dots: 'rgba(217, 203, 226, 0.16)',
+    area: 'rgba(255, 166, 77, 0.12)',   /* --accent-tint */
+    ring: 'rgba(246, 237, 249, 0.55)'   /* t-0 半透：玩家點外圈，中性，不自發光 */
   };
 
   var KIND_LABEL = { join: '加入', leave: '離開', reject: '拒絕' };
@@ -993,7 +1239,14 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     playerBody: byId('playerBody'),
     tableWrap: byId('tableWrap'),
     playersEmpty: byId('playersEmpty'),
+    playersFilterEmpty: byId('playersFilterEmpty'),
     playerCount: byId('playerCount'),
+    playerSearch: byId('playerSearch'),
+    statusWalk: byId('statusWalk'),
+    statusCar: byId('statusCar'),
+    statusAir: byId('statusAir'),
+    statusDead: byId('statusDead'),
+    statusIdle: byId('statusIdle'),
 
     mapCanvas: byId('mapCanvas'),
     mapWrap: byId('mapWrap'),
@@ -1036,6 +1289,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   var recoverTimer = 0;
   var lastRecvAt = 0;
   var pollFailures = 0;
+  var playerQuery = '';
 
   function capsuleTitle() {
     var where = mode === 'live' ? 'SSE（/events）'
@@ -1450,23 +1704,44 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     setClass(row.tr, 'is-dead', st.cls === 'dead');
   }
 
+  function playerMatches(p) {
+    if (!playerQuery) return true;
+    var st = statusOf(p);
+    var values = [p.playerId, p.name, p.address, st.label, st.cls];
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] !== null && values[i] !== undefined && String(values[i]).toLowerCase().indexOf(playerQuery) !== -1) return true;
+    }
+    return false;
+  }
+
   function renderPlayers(data) {
     var body = el.playerBody;
     if (!body) return;
     var rawList = arr(data.players);
     /* 只把物件元素當玩家；陣列裡的 null / 非物件直接略過（不製造空列） */
     var list = [];
+    var statusCounts = { walk: 0, car: 0, air: 0, dead: 0, idle: 0 };
     for (var r = 0; r < rawList.length; r++) {
-      if (isObj(rawList[r])) list.push(rawList[r]);
+      if (isObj(rawList[r])) {
+        list.push(rawList[r]);
+        var rawStatus = statusOf(rawList[r]);
+        statusCounts[rawStatus.cls] = (statusCounts[rawStatus.cls] || 0) + 1;
+      }
     }
     var srv = isObj(data.server) ? data.server : {};
     var maxP = num(srv.maxPlayers);
 
     setText(el.playerCount, list.length + ' / ' + (maxP !== null ? fmtInt(maxP) : DASH));
+    setText(el.statusWalk, statusCounts.walk);
+    setText(el.statusCar, statusCounts.car);
+    setText(el.statusAir, statusCounts.air);
+    setText(el.statusDead, statusCounts.dead);
+    setText(el.statusIdle, statusCounts.idle);
 
     var empty = list.length === 0;
     if (el.playersEmpty) el.playersEmpty.hidden = !empty;
     if (el.tableWrap) el.tableWrap.hidden = empty;
+    if (el.playersFilterEmpty) el.playersFilterEmpty.hidden = true;
 
     if (empty) {
       rowPool.forEach(function (row) { if (row.tr.parentNode) row.tr.parentNode.removeChild(row.tr); });
@@ -1485,6 +1760,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
 
     var seen = new Set();
     var cursor = body.firstElementChild;
+    var matched = 0;
     for (var k = 0; k < items.length; k++) {
       var it = items[k];
       seen.add(it.key);
@@ -1494,6 +1770,9 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
         rowPool.set(it.key, row);
       }
       updateRow(row, it.p, srv);
+      var matches = playerMatches(it.p);
+      row.tr.hidden = !matches;
+      if (matches) matched++;
       /* 只做必要的插入/搬移，避免整表重建造成閃爍 */
       if (row.tr !== cursor) {
         body.insertBefore(row.tr, cursor);
@@ -1514,6 +1793,8 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       if (dead && dead.tr.parentNode) dead.tr.parentNode.removeChild(dead.tr);
       rowPool.delete(stale[s]);
     }
+    if (el.tableWrap) el.tableWrap.hidden = matched === 0;
+    if (el.playersFilterEmpty) el.playersFilterEmpty.hidden = !playerQuery || matched > 0;
   }
 
   /* ------------------------------------------------------------ 事件記錄 */
@@ -1725,7 +2006,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     roundRect(ctx, 0.5, 0.5, w - 1, h - 1, 6);
     ctx.fillStyle = COL.plotBg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(64, 226, 255, 0.10)';
+    ctx.strokeStyle = COL.hairSoft;
     ctx.lineWidth = 1;
     ctx.stroke();
   }
@@ -1889,7 +2170,7 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     var hasPlayers = num(playerCount) !== null && playerCount > 0;
     ctx.save();
     /* 淡點陣背景 */
-    ctx.fillStyle = 'rgba(70, 190, 225, 0.15)';
+    ctx.fillStyle = COL.dots;
     for (var gx = 16; gx < w - 8; gx += 26) {
       for (var gy = 16; gy < h - 8; gy += 26) {
         ctx.beginPath();
@@ -1899,11 +2180,11 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(180, 210, 230, 0.78)';
-    ctx.font = '600 14px ' + SANS;
-    ctx.fillText(hasPlayers ? '等待座標資料' : '無玩家', w / 2, h / 2 - 8);
-    ctx.fillStyle = 'rgba(125, 146, 173, 0.85)';
-    ctx.font = '10px ' + MONO;
+    ctx.fillStyle = COL.body;
+    ctx.font = '600 15px ' + SANS;
+    ctx.fillText(hasPlayers ? '等待座標資料' : '無玩家', w / 2, h / 2 - 9);
+    ctx.fillStyle = COL.muted2;
+    ctx.font = '12px ' + MONO;
     ctx.fillText(hasPlayers ? 'players 有 ' + playerCount + ' 筆但缺 x / y' : '等待 players[].x / y 座標資料', w / 2, h / 2 + 13);
     ctx.restore();
   }
@@ -1911,19 +2192,19 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
   function drawScaleInfo(ctx, w, h, step, scale) {
     var label = '1 格 ≈ ' + fmtGridMeters(step);
     ctx.save();
-    ctx.font = '10px ' + MONO;
+    ctx.font = '12px ' + MONO;
     var tw = ctx.measureText(label).width;
-    var bw = tw + 14;
-    var bh = 18;
+    var bw = tw + 16;
+    var bh = 22;
     var bx = 8;
     var by = h - bh - 8;
     roundRect(ctx, bx, by, bw, bh, 3);
-    ctx.fillStyle = 'rgba(3, 10, 18, 0.74)';
+    ctx.fillStyle = COL.chipBg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(64, 226, 255, 0.18)';
+    ctx.strokeStyle = COL.hair;
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = '#9fe0f0';
+    ctx.fillStyle = COL.muted;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, bx + 7, by + bh / 2 + 0.5);
@@ -1934,7 +2215,8 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       var yBar = by - 13;
       var xBar = w - barPx - 14;
       if (xBar > bx + bw + 10) {
-        ctx.strokeStyle = 'rgba(159, 224, 240, 0.75)';
+        /* 比例尺與羅盤是儀器外殼，不是資料：用中性階，青色留給玩家點 */
+        ctx.strokeStyle = COL.muted;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(xBar, yBar);
@@ -1944,8 +2226,8 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
         ctx.moveTo(xBar + barPx, yBar - 3);
         ctx.lineTo(xBar + barPx, yBar + 3);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(159, 224, 240, 0.75)';
-        ctx.font = '9px ' + MONO;
+        ctx.fillStyle = COL.muted;
+        ctx.font = '11px ' + MONO;
         ctx.textAlign = 'center';
         ctx.fillText(String(step) + ' m', xBar + barPx / 2, yBar - 7);
       }
@@ -1957,17 +2239,17 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     var cx = w - 18;
     var cy = 17;
     ctx.save();
-    ctx.fillStyle = 'rgba(159, 224, 240, 0.9)';
+    ctx.fillStyle = COL.muted;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 13);
     ctx.lineTo(cx - 4, cy - 5);
     ctx.lineTo(cx + 4, cy - 5);
     ctx.closePath();
     ctx.fill();
-    ctx.font = '9px ' + MONO;
+    ctx.font = '11px ' + MONO;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(159, 224, 240, 0.75)';
+    ctx.fillStyle = COL.muted;
     ctx.fillText('N', cx, cy + 1);
     ctx.restore();
   }
@@ -2005,25 +2287,23 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       ctx.globalAlpha = 1;
     }
 
-    /* 圓點 */
+    /* 圓點：原本帶 shadowBlur 10 的发光。發光點在多人重疊時會糊成一團，
+       改用中性亮邊把點從網格上剝出來，色相本身就是狀態。 */
     ctx.beginPath();
     ctx.arc(X, Y, 4.2, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 10;
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.strokeStyle = COL.ring;
     ctx.lineWidth = 1;
     ctx.stroke();
 
     /* playerId 標籤（貼邊時自動翻到左側；上緣不足時改放到點下方） */
     var idv = num(p.playerId);
     var label = idv !== null ? '#' + Math.round(idv) : '#?';
-    ctx.font = '10px ' + MONO;
+    ctx.font = '12px ' + MONO;
     var tw = ctx.measureText(label).width;
-    var bw = tw + 8;
-    var bh = 14;
+    var bw = tw + 10;
+    var bh = 18;
     var bx = X + 9;
     if (bx + bw > w - 6) bx = X - bw - 9;
     if (bx < 4) bx = 4;
@@ -2032,9 +2312,9 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     if (by + bh > h - 4) by = h - bh - 4;
 
     roundRect(ctx, bx, by, bw, bh, 3);
-    ctx.fillStyle = 'rgba(3, 9, 17, 0.78)';
+    ctx.fillStyle = COL.chipBg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(46, 230, 255, 0.22)';
+    ctx.strokeStyle = COL.hair;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = color;
@@ -2071,7 +2351,9 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     }
     var tS = sanitize(tArr), pS = sanitize(pArr), inS = sanitize(inArr), outS = sanitize(outArr);
 
-    var pad = { l: 36, r: 44, t: 16, b: 18 };
+    /* 左右留白原本 36/44：390px 時繪圖區只剩 264px，圖例三個項目放不下而溢出面板。
+       刻度是 11px 的純數字，最寬 5 位也只要 33px，收到 30/40 兩邊都還留得住。 */
+    var pad = { l: 30, r: 40, t: 16, b: 18 };
     var iw = w - pad.l - pad.r;
     var ih = h - pad.t - pad.b;
     if (iw < 50 || ih < 40) return;
@@ -2120,15 +2402,17 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
 
     /* 繪圖區底 + 網格 */
     ctx.save();
-    ctx.fillStyle = 'rgba(46, 230, 255, 0.025)';
+    /* 原本整個繪圖區蓋了一層 2.5% 的青色洗色 —— 那是裝飾，不承載資料。
+       改成平的圖底，參考線由網格承擔。 */
+    ctx.fillStyle = COL.plotBg;
     ctx.fillRect(pad.l, pad.t, iw, ih);
 
     var ticks = 4;
-    ctx.font = '9.5px ' + MONO;
+    ctx.font = '11px ' + MONO;   /* 純數字刻度可用 11px；中文一律 >= 13px */
     ctx.textBaseline = 'middle';
     for (var k = 0; k <= ticks; k++) {
       var yv = pad.t + (ih * k) / ticks;
-      ctx.strokeStyle = k === ticks ? 'rgba(64, 226, 255, 0.18)' : 'rgba(70, 190, 225, 0.10)';
+      ctx.strokeStyle = k === ticks ? COL.gridStrong : COL.grid;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(pad.l, Math.round(yv) + 0.5);
@@ -2138,10 +2422,12 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       var pv = pTop * (1 - k / ticks);
       var rv = rTop * (1 - k / ticks);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#8fb0c9';
+      /* 兩軸刻度都是儀器外框，用中性灰；序列色只留給曲線本身。
+         哪條軸對應哪條線，由圖例和面板標題的「左軸 玩家數 · 右軸 封包/秒」說明。 */
+      ctx.fillStyle = COL.muted;
       ctx.fillText(pv >= 10 ? String(Math.round(pv)) : pv.toFixed(pv % 1 === 0 ? 0 : 1), pad.l - 6, yv);
       ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(159, 224, 240, 0.8)';
+      ctx.fillStyle = COL.muted;
       ctx.fillText(rv >= 100 ? String(Math.round(rv)) : rv.toFixed(rv % 1 === 0 ? 0 : 1), pad.l + iw + 6, yv);
     }
 
@@ -2153,7 +2439,8 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     /* X 軸時間刻度 */
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(125, 146, 173, 0.9)';
+    ctx.fillStyle = COL.muted;
+    ctx.font = '13px ' + SANS;   /* 這一列有「現在」兩個中文字 */
     var xTicks = 4;
     for (var xk = 0; xk <= xTicks; xk++) {
       var xx = pad.l + (iw * xk) / xTicks;
@@ -2165,17 +2452,15 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
     }
     ctx.restore();
 
-    /* 折線工具（遇到缺值斷開） */
+    /* 折線工具（遇到缺值斷開）。原本的 glow 參數會開 shadowBlur=6，
+       玩家數那條線因此自發光 —— 和 CSS 裡被刪掉的發光條是同一個毛病。
+       參數保留呼叫端不變，只讓它什麼都不做，避免動到序列定義的邏輯。 */
     function strokeSeries(values, toY, color, width, glow) {
       ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      if (glow) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 6;
-      }
       ctx.beginPath();
       var started = false;
       for (var i = 0; i < L; i++) {
@@ -2192,8 +2477,6 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
         var lx = toX(j), ly = toY(values[j]);
         ctx.save();
         ctx.fillStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 6;
         ctx.beginPath();
         ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -2216,36 +2499,41 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
       var lastX = toX(L - 1);
       ctx.lineTo(lastX, pad.t + ih);
       ctx.closePath();
-      var grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
-      grad.addColorStop(0, 'rgba(57, 242, 138, 0.18)');
-      grad.addColorStop(1, 'rgba(57, 242, 138, 0.01)');
-      ctx.fillStyle = grad;
+      /* 原本是自上而下 18%→1% 的綠色漸層洗色。改成單層平塗，
+         而且用中性青而不是綠色 —— 綠色在這個面板裡是「正常」的意思，
+         不該拿來填一整塊面積。 */
+      ctx.fillStyle = COL.area;
       ctx.fill();
     }
     ctx.restore();
 
-    strokeSeries(pS, toYP, COL.ok, 1.8, true);
+    /* 三條序列的色相要避開狀態詞彙：原本 封包/秒 出 用 COL.air，
+       而 air 在表格裡是「空中」的徽章色 —— 同一個紫同時代表兩種無關的事。
+       現在：玩家數 = 綠（與卡片 線上人數 同義），入/出 = 青與黃，
+       都是函式色而不是類別色。 */
+    strokeSeries(pS, toYP, COL.ok, 1.8, false);
     strokeSeries(inS, toYR, COL.accent, 1.5, false);
-    strokeSeries(outS, toYR, COL.air, 1.5, false);
+    strokeSeries(outS, toYR, COL.warn, 1.5, false);
 
     /* 圖例（畫在圖表內左上角） */
     drawChartLegend(ctx, pad.l + 6, 9, [
       { color: COL.ok, text: '玩家數' },
       { color: COL.accent, text: '封包/秒 入' },
-      { color: COL.air, text: '封包/秒 出' }
+      { color: COL.warn, text: '封包/秒 出' }
     ]);
   }
 
   function drawChartLegend(ctx, x, y, items) {
     ctx.save();
-    ctx.font = '9.5px ' + MONO;
+    /* 圖例是中文，所以 13px + 黑體，不是 9.5px 等寬 */
+    ctx.font = '13px ' + SANS;
     ctx.textBaseline = 'middle';
     var cx = x;
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       ctx.fillStyle = it.color;
-      ctx.fillRect(cx, y - 1.5, 9, 3);
-      ctx.fillStyle = '#9fb9d0';
+      ctx.fillRect(cx, y - 1.5, 10, 3);
+      ctx.fillStyle = COL.body;
       ctx.textAlign = 'left';
       ctx.fillText(it.text, cx + 12, y);
       cx += 12 + ctx.measureText(it.text).width + 12;
@@ -2255,8 +2543,8 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
 
   function drawChartEmpty(ctx, w, h, msg) {
     ctx.save();
-    ctx.fillStyle = 'rgba(180, 210, 230, 0.7)';
-    ctx.font = '11px ' + MONO;
+    ctx.fillStyle = COL.muted2;
+    ctx.font = '13px ' + SANS;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(msg || '尚無資料', w / 2, h / 2);
@@ -2293,6 +2581,12 @@ tbody tr.is-dead td { background: rgba(255, 77, 103, 0.055); }
 
   function boot() {
     safe(updateCapsule, 'capsule');
+    if (el.playerSearch && el.playerSearch.addEventListener) {
+      el.playerSearch.addEventListener('input', function () {
+        playerQuery = String(el.playerSearch.value || '').trim().toLowerCase();
+        if (latest) safe(function () { renderPlayers(latest); }, 'player-filter');
+      });
+    }
     safe(watchSize, 'size');
     setInterval(function () { safe(heartbeat, 'heartbeat'); }, 1000);
     /* 先試 SSE；失败则在 error 事件里切到轮询 */
