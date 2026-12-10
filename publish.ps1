@@ -218,6 +218,11 @@ if ($DryRun) {
 # ---------------------------------------------------------------------------
 Step "4/5 套用變更"
 
+# 讓之後的 commit 都掛在你的 GitHub 帳號下（只改這個 repo 的本機設定）
+git config user.name "$GitHubUser"
+git config user.email "$GitHubUser@users.noreply.github.com"
+Good "已設定 repo 身分：$GitHubUser <$GitHubUser@users.noreply.github.com>"
+
 $changedFiles = @()
 foreach ($rel in @("server\package.json", "CHANGELOG.md")) {
     $p = Join-Path $root $rel
@@ -307,6 +312,20 @@ if ($ghAuthed) {
 }
 
 if (-not $pushed) {
+    # 沒有 gh 授權、也沒有設定 credential helper → 直接推會卡在帳密提示，先擋下來
+    $credHelper = (git config --get credential.helper 2>$null)
+    if (-not $ghAuthed -and -not $credHelper) {
+        Warn "沒有可用的 GitHub 認證（gh 未登入、git 也沒有 credential helper）"
+        Say ""
+        Say "  請先做其中一個："
+        Say "   A) 用 gh 登入（推薦，之後腳本會自動建 repo）："
+        Say "        gh auth login --hostname github.com --git-protocol https --web"
+        Say "   B) 到 https://github.com/new 建立 repo（名稱 $RepoName，不要勾任何初始化檔案），"
+        Say "      並安裝 Git Credential Manager 或用 PAT 設定認證"
+        Say ""
+        Say "  完成後重跑：pwsh -File .\publish.ps1 -GitHubUser $GitHubUser"
+        exit 2
+    }
     Info "執行：git push -u origin $Branch"
     & git push -u origin $Branch 2>&1 | ForEach-Object { Say "    $_" }
     if ($LASTEXITCODE -eq 0) { $pushed = $true }
