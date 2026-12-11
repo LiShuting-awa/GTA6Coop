@@ -1064,15 +1064,10 @@ async function handle(req, res) {
     let profile = null;
     const wantedId = body.profileId || sel.profileId;
     if (wantedId) profile = data.profiles.find((x) => x.id === wantedId) || null;
-    if (!profile && body.createProfile) {
-      profile = sanitizeProfile(body.createProfile === true ? {} : body.createProfile, null);
-      profile.id = 'p' + data.nextId++;
-      profile.createdAt = new Date().toISOString();
-      data.profiles.push(profile);
-      saveProfiles(data);
-    }
+    // 建立角色延後到位址驗證之後（避免位址打錯也寫進 profiles.json）
+
     if (!profile && data.profiles.length === 1) profile = data.profiles[0];
-    if (!profile) {
+    if (!profile && !body.createProfile) {
       json(res, 400, {
         error: data.profiles.length ? '先選一個角色再按玩' : '還沒有角色 —— 建一個（名字與暱稱）就能開始',
         code: 'NO_PROFILE',
@@ -1094,6 +1089,16 @@ async function handle(req, res) {
       server = profile.server;
     }
     if (!server) { json(res, 400, { error: '先選一台伺服器，或直接在下面輸入位址', code: 'NO_SERVER' }); return; }
+
+    // 位址已驗證，現在才建立角色（避免 400 也寫入 profiles.json）
+    if (!profile && body.createProfile) {
+      profile = sanitizeProfile(body.createProfile === true ? {} : body.createProfile, null);
+      profile.id = 'p' + data.nextId++;
+      profile.createdAt = new Date().toISOString();
+      data.profiles.push(profile);
+      saveProfiles(data);
+    }
+    if (!profile) { json(res, 400, { error: '先建立一個角色', code: 'NO_PROFILE' }); return; }
 
     // 密碼：請求 > 收藏裡這台的 > 角色存的（同位址才算）
     const bookEntry = loadBook().servers.find((s) => serverKeyOf(s) === serverKeyOf(server));
@@ -1130,7 +1135,14 @@ async function handle(req, res) {
     setSelected(up.entry, profile.id);
     try {
       const info = launchGame(paths, profile, body.mode === 'S' ? 'S' : 'X', up.entry, { force: Boolean(body.force) });
-      json(res, 200, { ok: true, running: info, server: up.entry, profile: { id: profile.id, name: profile.name, nickname: profile.nickname } });
+      const pluginInstalled = fs.existsSync(path.join(paths.mods || '', 'GTA6Coop.asi'));
+      json(res, 200, {
+        ok: true, running: info,
+        server: up.entry,
+        profile: { id: profile.id, name: profile.name, nickname: profile.nickname },
+        pluginInstalled,
+        warning: pluginInstalled ? undefined : '聯機外掛未安裝（mods\\GTA6Coop.asi 不存在）——遊戲會啟動，但不會有 F7 / 同步功能',
+      });
     } catch (err) {
       json(res, 400, { error: err.message, code: err.code || 'LAUNCH_FAILED', server, profileId: profile.id });
     }
