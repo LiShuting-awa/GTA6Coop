@@ -45,7 +45,7 @@ function Add-U64 ($l, [uint64]$v){ foreach ($b in [BitConverter]::GetBytes($v)) 
 function New-Packet([byte]$type, [scriptblock]$body) {
     $l = New-List
     Add-U32 $l ([uint32]0x50433647)   # magic "G6CP"
-    Add-U8  $l ([byte]1)              # version
+    Add-U8  $l ([byte]2)              # version（G6CP v2）
     Add-U8  $l $type
     Add-U16 $l ([uint16]0)
     if ($body) { & $body $l }
@@ -128,7 +128,7 @@ try {
     if ($magic -ne 0x50433647) { Bad "回應不是 G6CP 協定（magic 不符）"; exit 1 }
     $ver = $answer[4]
     $type = $answer[5]
-    if ($ver -ne 1) { Bad "協定版本不符：伺服器 v$ver，客戶端 v1"; exit 3 }
+    if ($ver -ne 2) { Bad "協定版本不符：伺服器 v$ver，客戶端 v2"; exit 3 }
 
     switch ($type) {
         0x02 {

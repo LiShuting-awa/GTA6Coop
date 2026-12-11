@@ -317,3 +317,13 @@ DASHBOARD_TOKEN=一串很長的隨機英數字
 
 面板每 500 ms 組一次 JSON（玩家數 × 幾十 bytes），8 人時 CPU 佔用增加 < 1%，可忽略。
 面板的任何錯誤都不會影響 UDP 中繼。
+
+
+---
+
+## 免雲主機：用自己的 Windows 電腦 + Radmin VPN
+
+`deploy\windows-remote\` 有一包「遠端 Windows 部署包」：解壓 → 以管理員執行 `install-relay.ps1 -OpenFirewall -CreateTask -Start`，
+朋友加入同一個 Radmin VPN 網路後連 `26.x.x.x:24888` 即可，不需要開路由器埠。
+
+打包：`pwsh -File .\deploy\windows-remote\pack-remote.ps1` → `dist\GTA6CoopRelay-win.zip`
