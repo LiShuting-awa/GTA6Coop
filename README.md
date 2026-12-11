@@ -4,6 +4,7 @@ GTA VI 的非官方私人聯機外掛。在 PC 上透過 [LARP](https://github.c
 Xbox Series 版《GTA VI》，讓連同一台伺服器的玩家互相看到彼此的角色。
 
 遊戲內按 **F7**，選一台伺服器，連線。要記的只有兩件事：外掛裝好、知道伺服器位址。
+（用[啟動器](launcher/README.md)的話連地址也不用記：它在同一網段搜一下就有列表。）
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#系統需求)
@@ -56,7 +57,8 @@ Xbox Series 版《GTA VI》，讓連同一台伺服器的玩家互相看到彼�
 ### A. 用啟動器（最省事）
 
 1. 解壓主辦人給你的 `GTA6Coop-Client-*.zip`
-2. 雙擊 **`launcher\啟動啟動器.bat`** → 新增角色（填暱稱與伺服器）→ 按「啟動（X）」
+2. 雙擊 **`launcher\啟動啟動器.bat`** → 按**搜索局域网**（或直接把朋友給的地址打進去）→
+   點列表裡那一台 → 按**玩**。第一次按玩會替你建好角色，之後就固定用它
 
 ### B. 手動安裝，加入別人的伺服器
 
@@ -150,16 +152,22 @@ pwsh -ExecutionPolicy Bypass -File .\publish.ps1 -GitHubUser 你的帳號
 
 ---
 
-## 角色庫啟動器
+## 啟動器（伺服器大廳 + 角色庫）
 
 給不想碰 ini 的人。雙擊 **`launcher\啟動啟動器.bat`**，一個視窗管這些：
 
+- **伺服器大廳**：按**搜索局域网**問一次，同一網段裡誰回話就列誰 —— 架服的人不用報地址，
+  玩的人不用知道自己 IP。也可以直接打地址；按名稱或地址篩選、按 ↑↓ 走、Enter 啟動
+- **一台只佔一列**：同一台中繼在每張網卡（VPN + 局域网）各回一次時會合併，其餘地址留成
+  **路由膠囊** —— 最快那條不通，點一下就換過去，不用重掃
+- **按玩之前先探一次**：要密碼就問你、連不上就問你要不要照常啟動（進遊戲再按 F7 重連）、
+  外掛沒裝好也給你明確的下一步，不是一條死掉的提示
 - **角色**：各自的暱稱、伺服器、同步選項，以及該角色的**存檔備份／還原**（一份約 1.3 MB）
 - **一鍵啟動**：套用設定後用 LARP 以 Xbox Series X／S 模式開遊戲
-- **伺服器狀態**：人數、延遲、是否需要密碼（探測用的查詢不會加入伺服器）
 - **遊戲日誌**：直接看 `play.log` 尾段
 
-還原存檔前會自動快照目前的存檔，誤按也救得回來。功能與 API 見 [launcher/README.md](launcher/README.md)。
+探測用的查詢（`INFO_REQ`）不會加入伺服器、也不留幽靈玩家。還原存檔前會自動快照目前的存檔，
+誤按也救得回來。功能與 API 見 [launcher/README.md](launcher/README.md)。
 
 ---
 
@@ -210,7 +218,7 @@ GTA6Coop/
 │  ├─ index.js       CLI / 連線狀態機 / SNAPSHOT
 │  ├─ lib/           protocol.js（編解碼）、dashboard.js（HTTP+SSE）
 │  └─ test/          selftest.js（27 項）
-├─ launcher/         角色庫啟動器（Node + 網頁 UI）
+├─ launcher/         伺服器大廳 + 角色庫（Node + 網頁 UI）
 ├─ deploy/           雲端部署：systemd / Docker / 朋友一鍵包來源
 ├─ scripts/          install.ps1（部署）、pack-client.ps1（產生朋友包）
 ├─ tools/            server-window.ps1、check-server.ps1、sim-players.js、verify-wire.js

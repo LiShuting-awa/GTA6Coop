@@ -5,7 +5,8 @@ through the [LARP](https://github.com/larpcity/larp) compatibility layer on Wind
 connected to the same server see each other's characters.
 
 Press **F7** in game, pick a server, connect. That is all you need to remember: install the plugin,
-know the server address.
+know the server address. (With the [launcher](launcher/README.md) you do not even need the address —
+it searches your network and lists what answers.)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#requirements)
@@ -58,7 +59,8 @@ know the server address.
 ### A. Use the launcher (least fuss)
 
 1. Unpack the `GTA6Coop-Client-*.zip` your host gave you
-2. Double-click **`launcher\啟動啟動器.bat`** → add a profile (nickname and server) → click launch (X)
+2. Double-click **`launcher\啟動啟動器.bat`** → press **搜索局域网** (or type the address your friend
+   gave you) → click the row → press **玩** ("Play"). The first Play creates a profile for you
 
 ### B. Install by hand and join someone else's server
 
@@ -157,18 +159,27 @@ Name and password may both be left empty. Save, then press **F7** and **R** in g
 
 ---
 
-## Character-library launcher
+## Launcher (server lobby + character library)
 
 For people who would rather not edit an ini. Double-click **`launcher\啟動啟動器.bat`** for one window
 that handles:
 
+- **Server lobby** — press **搜索局域网** ("search the LAN") once and every server that answers on your
+  segment is listed. The host never has to announce an address and the player never has to know one.
+  You can also type an address directly; filter by name or address, walk the list with ↑↓, press Enter
+- **One row per server** — a relay that answers on several network cards (VPN + LAN) is collapsed into
+  one row, and the other addresses become **route chips**: if the fastest one times out, click a chip to
+  switch without rescanning
+- **Probing before Play** — a password-protected server asks for the password, an unreachable one asks
+  whether to launch anyway (reconnect with F7 in game), a missing plugin says so. Every outcome has a
+  next step instead of a dead toast
 - **Profiles** — each with its own nickname, server and sync options, plus a **save backup and restore**
   (~1.3 MB per profile)
 - **One-click launch** — applies the profile, then starts the game through LARP in Xbox Series X/S mode
-- **Server status** — player count, latency, password flag (probing never joins the server)
 - **Game log** tail — the end of `play.log`, so a failed launch does not mean hunting through folders
 
-Restoring a save always snapshots the current one first, so a mis-click is recoverable. See
+Discovery uses the existing session-free `INFO_REQ`, so it never joins a server or leaves a ghost player
+behind. Restoring a save always snapshots the current one first, so a mis-click is recoverable. See
 [launcher/README.md](launcher/README.md) for the features and the HTTP API.
 
 ---
@@ -218,7 +229,7 @@ Player A                     Relay server                    Player B
 GTA6Coop/
 ├─ plugin/           C++ client (.asi): src/ + build/build.ps1
 ├─ server/           UDP relay + dashboard + self-test (Node.js)
-├─ launcher/         character-library launcher (Node + web UI)
+├─ launcher/         server lobby + character library (Node + web UI)
 ├─ deploy/           cloud deployment: systemd / Docker / client-pack sources
 ├─ scripts/          install.ps1, pack-client.ps1
 ├─ tools/            server-window.ps1, check-server.ps1, sim-players.js, verify-wire.js
