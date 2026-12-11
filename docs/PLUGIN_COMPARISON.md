@@ -17,6 +17,9 @@
 | 6 | 原始碼要在 repo 裡可重建（附建置指令） | 否則無法審查、無法修 bug |
 | 7 | 不要修改本 repo 的 `README.md` / `docs/*` | 已經發生過多次並行覆蓋 |
 
+> 臨時停用（不用刪除）：`pwsh -File .\tools\switch-plugin.ps1 -Disable`
+> 會把 `mods\` 根目錄的聯機 `.asi` 移到 `mods\_disabled\<時間戳>-disabled\`，
+> 設定檔留在原位；要重新啟用時用 `-Use gta6coop-v1.1.0`。
 > 切換方式：`pwsh -File .\tools\switch-plugin.ps1 -List` 看變體，`-Use <名稱>` 切換，
 > `-Restore` 換回。腳本不會動 `ViceHook.dll` / `ViceMenu.asi` / `worldsmith.dll`。
 

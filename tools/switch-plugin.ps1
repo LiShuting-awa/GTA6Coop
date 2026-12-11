@@ -17,6 +17,7 @@ param(
     [switch]$List,
     [string]$Use = "",
     [switch]$Restore,
+    [switch]$Disable,
     [string]$ModsDir = ""
 )
 
@@ -67,6 +68,26 @@ function Test-GameRunning {
     }).Count -gt 0
 }
 
+if ($Disable) {
+    if (Test-GameRunning) { Bad "遊戲正在執行，請先完全關閉再隔離插件"; exit 1 }
+    $active = @(Get-ActivePlugin)
+    if ($active.Count -eq 0) { Warn "mods 裡已經沒有聯機插件（目前就是隔離狀態）"; exit 0 }
+    $dir = Join-Path $DisabledDir ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-disabled')
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    foreach ($a in $active) {
+        Move-Item $a.FullName (Join-Path $dir $a.Name) -Force
+        Good ("已隔離：{0}（{1:N1} KB）" -f $a.Name, ($a.Length / 1KB))
+    }
+    foreach ($cfg in @('GTA6Coop.ini', 'GTA6Coop.servers', 'GTA6Coop.lastserver')) {
+        $p = Join-Path $ModsDir $cfg
+        if (Test-Path $p) { Copy-Item $p (Join-Path $dir $cfg) -Force }
+    }
+    Say ""
+    Say  "  位置：$dir"
+    Say  "  設定檔仍留在 mods\，重新啟用時沿用，不需要重填"
+    Say  "  還原：pwsh -File .\tools\switch-plugin.ps1 -Use gta6coop-v1.1.0"
+    exit 0
+}
 if ($List -or (-not $Use -and -not $Restore)) {
     $active = @(Get-ActivePlugin)
     Say ""
