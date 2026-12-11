@@ -35,6 +35,10 @@ jobs:
             node --check "$f"
           done
 
+      - name: Launcher self-test (26 checks)
+        working-directory: launcher
+        run: node test/launcher-test.js
+
       - name: Server self-test (27 checks)
         working-directory: server
         run: node test/selftest.js
