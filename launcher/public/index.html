@@ -318,11 +318,50 @@
      currentColor 讓字與點永遠同色，不會一個亮一個暗。 */
   .server-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 
+  /* --- 大廳：搜一台 → 點它 → 玩 ---------------------------------------------
+     每一列本身就是一個選項（role=option）：滑鼠、Enter、方向鍵都能選。
+     「被選中」沿用 toast 的語言——左緣一道 3px 餘燼，不另發明月。 */
+  .servers { max-height: 336px; overflow: auto; padding-right: 2px; }
+  .server { cursor: pointer; transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
+  .server:hover { border-color: var(--accent-line); background-color: var(--cell-hi); }
+  .server:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .server[aria-selected="true"] { border-color: var(--accent-line); background-color: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+  .server[aria-selected="true"] .nm::after {
+    content: "已选定"; margin-left: 7px; padding: 1px 6px; border: 1px solid var(--accent-line);
+    border-radius: 99px; color: var(--accent); font-size: var(--fs-1); vertical-align: 1px;
+  }
+  .server .via { color: var(--t-3); font: var(--fs-1) var(--mono); }
+
+  .lobby-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  /* 輸入框的記號寫在 data-glyph：⌕ 是「筛」、◈ 是商標那個菱形（也是 profile-server 的同一記號） */
+  .lobby-tools .field, .lobby-foot .field { position: relative; flex: 1 1 200px; min-width: 0; }
+  .lobby-tools .field::before, .lobby-foot .field::before { content: attr(data-glyph); position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--t-3); font-family: var(--mono); pointer-events: none; }
+  .lobby-tools input, .lobby-foot input { width: 100%; padding: 9px 10px 9px 28px; border: 1px solid var(--edge); border-radius: var(--r-1); outline: none; color: var(--t-0); background: var(--slot); font-size: var(--fs-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+  .lobby-tools input::placeholder, .lobby-foot input::placeholder { color: var(--t-3); opacity: 1; }
+  .lobby-tools input:focus, .lobby-foot input:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .lobby-tools .btn { flex: 0 0 auto; }
+  .lobby-tools .field.ports { flex: 0 0 104px; }
+
+  /* 底部這條槓是大廳唯一被允許大聲的地方：整個啟動器只做一件事 */
+  .lobby-foot { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--edge-soft); }
+  .lobby-foot .field.pw { flex: 0 0 108px; }
+  .lobby-foot .picked { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
+  .lobby-foot .picked .who { overflow: hidden; color: var(--t-0); text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); }
+  /* 路由膠囊要能被點，所以這行准換行、不准裁切（裁掉就等於藏了一條救命的位址） */
+  .lobby-foot .picked .where { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; color: var(--t-3); font: var(--fs-1) var(--mono); }
+  .lobby-foot select { min-width: 0; max-width: 148px; padding: 8px 9px; border: 1px solid var(--edge); border-radius: var(--r-1); outline: none; color: var(--t-0); background: var(--slot); font-size: var(--fs-2); }
+  .lobby-foot select:focus-visible { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
+  /* 路由膠囊：嵌在 .where 那行等寬字裡的小按鈕 */
+  .btn.via { min-height: 0; padding: 1px 7px; margin-left: 2px; border-radius: 99px; color: var(--t-2); font: var(--fs-1) var(--mono); }
+  .btn.via:hover { color: var(--accent); border-color: var(--accent-line); }
+  .btn.play { min-height: 38px; padding: 8px 26px; color: #1a0f05; border-color: transparent; background-color: var(--accent); font: 600 var(--fs-3) var(--display); letter-spacing: .04em; }
+  .btn.play:hover { color: #1a0f05; background-color: #ffb466; }
+
   .logs { min-height: 280px; max-height: 390px; overflow: auto; padding: 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--t-1); background: var(--slot); font: 12px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; }
   .paths { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 9px 10px; font-size: var(--fs-2); }
   .paths b { color: var(--t-2); font-weight: 600; }
   .paths span { min-width: 0; overflow-wrap: anywhere; color: var(--t-1); font-size: var(--fs-1); }
-  .paths .problem { grid-column: 1/-1; padding: 9px 10px; border: 1px solid var(--warn-line); border-radius: var(--r-1); color: var(--warn); background: var(--warn-tint); }
+  .paths .problem, .servers .problem { grid-column: 1/-1; padding: 9px 10px; border: 1px solid var(--warn-line); border-radius: var(--r-1); color: var(--warn); background: var(--warn-tint); font-size: var(--fs-2); }
   .paths .problem strong { color: var(--warn); font-weight: 700; }
 
   /* =========================================================================
@@ -459,10 +498,25 @@
     <div class="col">
       <section class="panel">
         <div class="panel-head">
-          <div class="panel-title">服务器状态</div>
-          <div class="spacer"></div><button class="btn" id="btnProbe">重新探测</button>
+          <div class="panel-title">服务器大厅</div>
+          <div class="spacer"></div><span class="pill" id="pillScan">未在扫</span>
         </div>
-        <div class="panel-body"><div class="servers" id="servers"><div class="loading">正在扫描服务器频段…</div></div></div>
+        <div class="panel-body">
+          <div class="lobby-tools">
+            <span class="field" data-glyph="⌕"><input type="search" id="fSearch" placeholder="按名称或地址筛选…" aria-label="筛选服务器" autocomplete="off"></span>
+            <span class="field ports" data-glyph="#"><input type="text" id="fPorts" placeholder="24888" aria-label="要搜索的端口" autocomplete="off" title="对方改了 --port 时把端口写在这里，例：24888,24900（最多 12 个，预搜索的 24888 一定会扫）"></span>
+            <button class="btn" id="btnScan" title="向局域网发一次广播，回来的都列在下面">搜索局域网</button>
+            <button class="btn" id="btnProbe" title="只重新探测列表里这几台">重新探测</button>
+          </div>
+          <div class="servers" id="servers" role="listbox" aria-label="服务器列表" tabindex="0"><div class="loading">正在扫描服务器频段…</div></div>
+          <div class="lobby-foot">
+            <select id="pickProfile" aria-label="用哪个角色进这台" title="用哪个角色进这台"></select>
+            <span class="picked" id="picked"><span class="who">还没选服务器</span><span class="where">点列表里任意一行，或在下面直接输地址</span></span>
+            <span class="field" data-glyph="◈"><input type="text" id="fAddr" placeholder="192.168.1.20:24888" aria-label="服务器地址" autocomplete="off"></span>
+            <span class="field pw" data-glyph="◍"><input type="password" id="fPw" placeholder="密码" aria-label="服务器密码" maxlength="64" autocomplete="off"></span>
+            <button class="btn play" id="btnPlay">玩</button>
+          </div>
+        </div>
       </section>
 
       <section class="panel grow">
@@ -525,7 +579,11 @@ function api(path, opts) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   }).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (j) {
-      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      if (!r.ok) {
+        var e = new Error(j.error || ('HTTP ' + r.status));
+        e.code = j.code;          // 後端的原因碼（NO_PLUGIN / NEED_PASSWORD …）決定 UI 下一步怎麼走
+        throw e;
+      }
       return j;
     });
   });
@@ -608,23 +666,360 @@ function renderProfiles() {
   });
 }
 
+/* --- 大廳狀態 -----------------------------------------------------------------
+   picked 是用 host:port 當身分的「已鎖定那台」；searchQ 只影響顯示，
+   serverSnapshot 始終是完整清單（統計格要算全部，不能被篩選結果騙了）。 */
+var picked = null;
+var searchQ = '';
+var lobbyReady = false;
+var playSeq = 0;
+var playInFlight = false;      // 「检查中…」期間刷新不准把按鈕改回去
+
+function keyOf(s) { return String(s.host).toLowerCase() + ':' + s.port; }
+function sameServer(a, b) { return !!a && !!b && keyOf(a) === keyOf(b); }
+
+/* 位址有三種來路：後端的 alternates 物件、清單字串（'1.2.3.4:24888' / '[::1]:24888'）、收藏裡的 routes。
+   全部收成一種。前端不要再各自 split(':')：IPv6 一定切錯，而且切錯是靜默的。 */
+function asEndpoint(a) {
+  if (!a) return null;
+  if (typeof a === 'object') {
+    var h = String(a.host == null ? '' : a.host).trim();
+    var p = Number(a.port);
+    return h && p >= 1 && p <= 65535 ? { host: h, port: p } : null;
+  }
+  var s = String(a).trim();
+  var m = s.match(/^\[([^\]]+)\]:(\d{1,5})$/);                 // [::1]:24888
+  if (m) return { host: m[1], port: parseInt(m[2], 10) };
+  var i = s.lastIndexOf(':');                                  // host:24888
+  if (i <= 0 || i === s.length - 1) return null;
+  var tail = s.slice(i + 1);
+  if (!/^\d{1,5}$/.test(tail)) return null;
+  var port = parseInt(tail, 10);
+  var host = s.slice(0, i);
+  return host && port >= 1 && port <= 65535 ? { host: host, port: port } : null;
+}
+
+/* 顯示 / 回填用：IPv6 不加方括號就成了 '::1:24888'，谁也切不回來。 */
+function displayHost(a) {
+  var e = asEndpoint(a);
+  if (!e) return String(a == null ? '' : a);
+  return e.host.indexOf(':') >= 0 ? '[' + e.host + ']' : e.host;
+}
+function displayAddr(a) {
+  var e = asEndpoint(a);
+  return e ? displayHost(e) + ':' + e.port : String(a == null ? '' : a);
+}
+
+function visibleServers() {
+  var q = searchQ.trim().toLowerCase();
+  if (!q) return serverSnapshot;
+  return serverSnapshot.filter(function (s) {
+    // 其他路由也算：拿到的是區域網路那條位址的人，搜自己那串數字也得要找得到
+    var hay = String(s.name || '') + ' ' + displayAddr(s) + ' ' +
+      rowAlternates(s).map(displayAddr).join(' ');
+    return hay.toLowerCase().indexOf(q) >= 0;
+  });
+}
+
+/* 一列的其他位址：這一輪廣播合併回來的 alternates，加上收藏裡存過的 routes。
+   兩者都要，否則重新整理後（只剩 routes）列表列就不承認自己有第二個位址。 */
+function rowAlternates(s) {
+  var out = [];
+  var add = function (a) {
+    var one = asEndpoint(a);
+    if (!one) return;
+    if (keyOf(one) === keyOf(s)) return;
+    if (out.every(function (o) { return keyOf(o) !== keyOf(one); })) out.push(one);
+  };
+  (s.alternates || []).forEach(add);
+  (s.routes || []).forEach(add);
+  var hit = bookEntryFor(s);
+  if (hit && hit.routes) hit.routes.forEach(add);
+  return out;
+}
+
+/* 這列是不是「当前选中的那一台」——連它的其他路由一起判。
+   切到 VPN 那條以後，代表地址已經不是選中的那個，不這樣判就整列不亮（玩家不知道自己在哪台）。 */
+function rowHolds(sel, s) {
+  if (!sel) return false;
+  return sameServer(sel, s) || rowAlternates(s).some(function (a) { return keyOf(a) === keyOf(sel); });
+}
+
+/* 列表列的其他路由：data-alts 存的是 JSON（不是空格分隔字串）——
+   IPv6 的位址本身帶冒號，用冒號拼出來的欄位一定切錯。 */
+function altListOf(el) {
+  var raw = el && el.getAttribute ? el.getAttribute('data-alts') : null;
+  if (!raw) return [];
+  try { return (JSON.parse(raw) || []).map(asEndpoint).filter(Boolean); }
+  catch (e) { return []; }
+}
+
+function serverRow(s, index) {
+  var status = s.reachable
+    ? (s.players + '/' + s.maxPlayers + ' 人 · ' + s.pingMs + ' ms' + (s.passwordRequired ? ' · 需密码' : ''))
+    : ('✕ ' + (s.error || '没有回应'));
+  var color = s.reachable ? (s.pingMs < 60 ? 'var(--good)' : (s.pingMs < 140 ? 'var(--warn)' : 'var(--bad)')) : 'var(--bad)';
+  var via = s.source === 'lan' ? '局域网' : (s.source === 'played' ? '玩过' : (s.source === 'plugin' ? '游戏内清单' : ''));
+  var on = rowHolds(picked, s);
+  var alts = rowAlternates(s);
+  // 密碼不放 data- 屬性：要用的時候從 state.book 依 host:port 查（清單列在 DOM 裡就會被人看見）
+  return '<div class="server" role="option" aria-selected="' + (on ? 'true' : 'false') + '"' +
+    ' data-host="' + esc(s.host) + '" data-port="' + esc(s.port) + '" data-name="' + esc(s.name) + '"' +
+    ' data-src="' + esc(s.source || 'manual') + '"' +
+    (alts.length ? ' data-alts="' + esc(JSON.stringify(alts)) + '"' : '') + '>' +
+    '<span class="nm">' + esc(s.name) + (via ? '<span class="via"> · ' + via + '</span>' : '') +
+    (alts.length ? '<span class="via" title="同一台服务器的其他地址（局域网／VPN 那张卡都能连）">' +
+      ' · ' + (alts.length + 1) + ' 个地址</span>' : '') + '</span>' +
+    '<span class="st" style="color:' + color + '"><span class="server-status">' + esc(status) + '</span></span>' +
+    '<span class="endpoint">' + esc(displayAddr(s)) + '</span></div>';
+}
+
 function renderServers(list) {
   serverSnapshot = list || [];
   renderSummary();
   var box = $('servers');
   if (!serverSnapshot.length) {
-    box.innerHTML = '<div class="empty"><div class="empty-icon">⌁</div><div>当前没有服务器记录</div><span class="hint">在角色设置中填写服务器，点击“套用设置”后重新探测。</span></div>';
+    picked = null;
+    box.innerHTML = '<div class="empty"><div class="empty-icon">⌁</div><div>还没有任何服务器记录</div>' +
+      '<span class="hint">按“搜索局域网”问一次同一网段，或在下面直接输地址（例：192.168.1.20:24888）。</span></div>';
+    renderPicked();
     return;
   }
-  box.innerHTML = serverSnapshot.map(function (s) {
-    var status = s.reachable
-      ? (s.players + '/' + s.maxPlayers + ' 人 · ' + s.pingMs + ' ms' + (s.passwordRequired ? ' · 需密码' : ''))
-      : ('✕ ' + (s.error || '没有回应'));
-    var color = s.reachable ? (s.pingMs < 60 ? 'var(--good)' : (s.pingMs < 140 ? 'var(--warn)' : 'var(--bad)')) : 'var(--bad)';
-    return '<div class="server"><span class="nm">' + esc(s.name) + '</span>' +
-      '<span class="st" style="color:' + color + '"><span class="server-status">' + esc(status) + '</span></span>' +
-      '<span class="endpoint">' + esc(s.host) + ':' + esc(s.port) + '</span></div>';
-  }).join('');
+  var rows = visibleServers();
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty"><div class="empty-icon">⌁</div><div>没有匹配“' + esc(searchQ.trim()) + '”的服务器</div>' +
+      '<span class="hint">清单里有 ' + serverSnapshot.length + ' 台。换个关键字，或按“搜索局域网”找新的。</span>' +
+      (picked ? '<div class="problem" style="margin-top:12px">已锁定的 ' + esc(displayAddr(picked)) +
+        ' 被筛掉了——按“玩”仍会连这台。</div>' : '') + '</div>';
+    renderPicked();
+    return;
+  }
+  box.innerHTML = rows.map(serverRow).join('');
+  // 鎖定的那台不在篩選結果裡時，講清楚——否則「玩」會玩一個看不见的東西
+  if (picked && !rows.some(function (s) { return rowHolds(picked, s); })) {
+    box.insertAdjacentHTML('afterbegin',
+      '<div class="problem">已锁定的 ' + esc(displayAddr(picked)) +
+      ' 被上面的筛选藏起来了——“玩”仍会连这台。</div>');
+  }
+  renderPicked();
+}
+
+function renderPicked() {
+  var el = $('picked');
+  if (!el) return;
+  var prof = currentProfile();
+  if (!picked) {
+    el.innerHTML = '<span class="who">还没选服务器</span><span class="where">点列表里任意一行，或在右边直接输地址</span>';
+  } else {
+    // 路由膠囊：整組跟著選中狀態走，所以換到 VPN 那條還切得回區域網路這條。
+    // data-route-idx 是 picked.group 的下標：位址不靠字串往來，IPv6 才不會被冒號切爛。
+    var alts = [];
+    (picked.group || []).forEach(function (a, i) { if (keyOf(a) !== keyOf(picked)) alts.push({ a: a, i: i }); });
+    el.innerHTML = '<span class="who">' + esc(picked.name || displayAddr(picked)) + '</span>' +
+      '<span class="where"><span>' + esc(displayAddr(picked)) + (picked.password ? ' · 已存密码' : '') + '</span>' +
+      (alts.length ? alts.map(function (o) {
+        return '<button class="btn via" data-route-idx="' + o.i + '" title="这条不通就改用 ' +
+          esc(displayAddr(o.a)) + '（同一台服务器）">' + esc(displayHost(o.a)) + '</button>';
+      }).join('') : '') + '</span>';
+  }
+  // 請求進行中不要動按鈕：refresh() 每 3 秒跑一次，會把「检查中…」蓋回「玩（…）」，
+  // 玩家就以為可以再按一次（然後啟動兩次）。
+  if (playInFlight) return;
+  $('btnPlay').textContent = '玩（' + (prof ? prof.name : '新角色') + '）';
+}
+
+/* 從清單列取得候選伺服器（密碼一律查收藏，不在 DOM 裡） */
+function pickedFromRow(row) {
+  return {
+    host: row.getAttribute('data-host'),
+    port: parseInt(row.getAttribute('data-port'), 10),
+    name: row.getAttribute('data-name'),
+    source: row.getAttribute('data-src') || 'manual',
+  };
+}
+
+function renderProfilePicker() {
+  var sel = $('pickProfile');
+  var list = (state && state.profiles) || [];
+  var want = (state && state.selection && state.selection.profileId) || sel.value;
+  sel.innerHTML = list.length
+    ? list.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('')
+    : '<option value="">新角色</option>';
+  if (want) sel.value = want;
+  if (!sel.value && list.length) sel.value = list[0].id;
+}
+
+/* 玩：後端會先探一次。要密碼 → 問；連不上 → 讓你知道並給你「照常啟動」。 */
+function play(force) {
+  var addr = $('fAddr').value.trim();
+  if (!addr) { toast('先选一台服务器，或在下面输地址', true); $('fAddr').focus(); return; }
+  var prof = currentProfile();
+  var body = {
+    address: addr,
+    password: $('fPw').value,
+    profileId: prof ? prof.id : undefined,
+    // 一個角色都沒有時讓後端建預設角色（名字取清單那台的主機名）
+    createProfile: prof ? undefined : { name: '默认角色', nickname: '玩家' },
+    force: !!force,
+  };
+  // 世代計數：問完「照常啟動」會再接一次 play(true)，前一次的收尾不能再把按鈕還原
+  // （否則第二次請求進行中按鈕是可按的，會發出兩次啟動）
+  var seq = ++playSeq;
+  var btn = $('btnPlay');
+  playInFlight = true;
+  btn.disabled = true;
+  btn.textContent = force ? '启动中…' : '检查中…';
+  var restore = function () {
+    if (seq !== playSeq) return;
+    playInFlight = false;
+    btn.disabled = false;
+    btn.textContent = '玩（' + (currentProfile() ? currentProfile().name : '新角色') + '）';
+  };
+  api('/api/play', { method: 'POST', body: body }).then(function (r) {
+    if (r.needPassword) {
+      restore();
+      toast('「' + r.server.name + '」要密码 —— 填进密码栏再按玩', true);
+      $('fPw').focus();
+      return;
+    }
+    if (r.unreachable) {
+      if (confirm(r.error + '\n\n（取消就回列表换一台）')) play(true);
+      else { restore(); toast('已取消，没有启动'); }
+      return;
+    }
+    var group = picked && keyOf(picked) === keyOf(r.server) ? picked.group : null;
+    picked = { host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source };
+    picked.group = group || [picked];
+    picked.password = $('fPw').value || undefined;
+    // 警告要跟成功訊息併在一條：分開兩次 toast() 後一條會蓋掉前一條，
+    // 玩家就看不到 PID 與「第一次載入要等」這句。
+    toast('已启动（PID ' + r.running.pid + '）· ' + r.server.name + '。第一次载入要等 1~2 分钟'
+      + (r.warning ? '\n' + r.warning : ''), !r.warning);
+    renderPicked();
+    refresh();
+    loadServers();
+    restore();
+  }).catch(function (e) {
+    // 外掛/鉤子缺失是可以硬啟動的（進遊戲再自己處理）；其他原因不行
+    if (e.code === 'NO_PLUGIN' || e.code === 'NO_HOOK') {
+      if (confirm(e.message + '\n\n（取消就先去装好；确定就照样启动）')) play(true);
+      else { restore(); toast('已取消，没有启动'); }
+      return;
+    }
+    restore();
+    toast('启动失败：' + e.message, true);
+    if (e.code === 'ALREADY_RUNNING') refresh();
+  });
+}
+
+/* 端口欄：「24888, 24900-24904」都收。對方常用非預設埠，只掃 24888 會掃不到人。 */
+function parsePortsField(raw) {
+  var out = [];
+  String(raw == null ? '' : raw).split(/[,;\s]+/).forEach(function (tok) {
+    if (!tok) return;
+    var range = tok.match(/^(\d{1,5})\s*-\s*(\d{1,5})$/);
+    if (range) {
+      var a = parseInt(range[1], 10), b = parseInt(range[2], 10);
+      if (a > b) { var t = a; a = b; b = t; }
+      // 上限與後端 scanLan 一致（12 個埠）：多寫的會被靜默丢掉，不如這裡就擋住
+      for (var p = a; p <= b && out.length < 12; p++) out.push(p);
+      return;
+    }
+    var v = parseInt(tok, 10);
+    if (String(v) === tok && v >= 1 && v <= 65535 && out.indexOf(v) < 0) out.push(v);
+  });
+  return out.filter(function (p) { return p >= 1 && p <= 65535; }).slice(0, 12);
+}
+
+function scan() {
+  var btn = $('btnScan'), pill = $('pillScan');
+  btn.disabled = true;
+  var ports = parsePortsField($('fPorts').value);
+  var last = '';
+  pill.className = 'pill warn';
+  pill.textContent = '正在广播…';
+  var iv = setInterval(function () { last = last + '.'; if (last.length > 3) last = '…'; pill.textContent = '正在广播' + last; }, 320);
+  api('/api/discover', { method: 'POST', body: { ports: ports } }).then(function (r) {
+    var hits = r.found || [];
+    if (hits.length) toast('局域网找到 ' + hits.length + ' 台');
+    else {
+      toast('问过 ' + (r.ports || []).join('、') + ' 都没人回应 —— 对方不在同一网段，或用了别的端口（写在左边端口栏再搜一次）', true);
+      $('fPorts').focus();
+    }
+    return loadServers().then(function () {
+      // 掃到的排在最前面（pingMs 最小），所以直接鎖第一台
+      if (hits.length && serverSnapshot.length) selectServer(serverSnapshot[0]);
+    });
+  }).catch(function (e) {
+    toast('掃描失敗：' + e.message, true);
+  }).finally(function () {
+    clearInterval(iv);
+    pill.className = 'pill';
+    pill.textContent = '未在扫';
+    btn.disabled = false;
+  });
+}
+
+/* 收藏裡這台的密碼（後端 buildState 已經連同 book 一起送來） */
+function bookEntryFor(srv) {
+  var list = (state && state.book) || [];
+  return list.filter(function (b) { return keyOf(b) === keyOf(srv); })[0] || null;
+}
+
+/* 一台伺服器的所有可連位址（代表 + 其他路由）。換了路由也要留著整組，
+   否則切到 VPN 那條就回不了區域網路那條（只能重掃）。
+   唯一來源是 serverSnapshot（列表列的 data-alts 就是從這裡來的），不要再從 DOM 拼一次：
+   兩套拼法曾經各有一半，結果膠囊裡出現 'undefined:NaN' 這種切不回去的路由。 */
+function routeGroupFor(srv) {
+  // 找「这一台」在清單上的那一列：srv 可能是別的路由（選中的是 VPN 那條時），
+  // 所以要連列的 alternates/routes 一起比，不然回到頁面重新整理後就切不回來。
+  var rows = serverSnapshot || [];
+  var base = srv;
+  for (var i = 0; i < rows.length; i++) {
+    if (keyOf(rows[i]) === keyOf(srv)) { base = rows[i]; break; }
+    if (rowAlternates(rows[i]).some(function (a) { return keyOf(a) === keyOf(srv); })) { base = rows[i]; break; }
+  }
+  var first = asEndpoint(base);
+  if (!first) return [];
+  var out = [first];
+  rowAlternates(base).forEach(function (a) {
+    if (out.every(function (o) { return keyOf(o) !== keyOf(a); })) out.push(a);
+  });
+  var mine = asEndpoint(srv);
+  if (mine && out.every(function (o) { return keyOf(o) !== keyOf(mine); })) out.push(mine);
+  return out;
+}
+
+/* fillPw：預設＝照收藏補密碼；'keep'＝不動密碼欄（玩家剛打进去的那串不能被蓋掉）。 */
+function selectServer(srv, fillPw) {
+  var e = asEndpoint(srv);
+  if (!e) return null;                    // 位址不合法就別鎖：以前會鎖出 host undefined / port NaN 的幽靈
+  picked = { host: e.host, port: e.port, name: srv.name || '', source: srv.source || 'manual' };
+  picked.group = srv.__group || routeGroupFor(srv);
+  var hit = bookEntryFor(picked);
+  if (hit) { picked.name = hit.name || picked.name; picked.source = hit.source || picked.source; }
+  $('fAddr').value = displayAddr(picked);
+  if (fillPw !== 'keep') $('fPw').value = (hit && hit.password) || '';
+  var box = $('servers');
+  box.querySelectorAll('.server[aria-selected="true"]').forEach(function (el) { el.setAttribute('aria-selected', 'false'); });
+  var row = box.querySelector('.server[data-host="' + CSS.escape(String(picked.host)) + '"][data-port="' + picked.port + '"]');
+  if (!row) {
+    // 選中的是這列的第二條路由：data-host 不會命中，用 data-alts 認列（等下一次刷新才亮太慢了）
+    row = Array.prototype.filter.call(box.querySelectorAll('.server'), function (el) {
+      return altListOf(el).some(function (a) { return keyOf(a) === keyOf(picked); });
+    })[0] || null;
+  }
+  if (row) { row.setAttribute('aria-selected', 'true'); row.scrollIntoView({ block: 'nearest' }); }
+  renderPicked();
+  return picked;
+}
+function selectRow(row) { return selectServer(pickedFromRow(row)); }
+
+function currentProfile() {
+  var list = (state && state.profiles) || [];
+  if (!list.length) return null;
+  var id = $('pickProfile').value || (state.selection && state.selection.profileId);
+  return list.filter(function (p) { return p.id === id; })[0] || list[0];
 }
 
 function renderPaths() {
@@ -646,6 +1041,8 @@ function render() {
   renderSummary();
   renderProfiles();
   renderPaths();
+  renderProfilePicker();
+  renderPicked();
 }
 
 var pendingId = null;
@@ -749,11 +1146,98 @@ $('btnSave').addEventListener('click', function () {
 
 function loadServers() {
   $('btnProbe').disabled = true;
-  api('/api/servers').then(function (r) { renderServers(r.servers); })
-    .catch(function (e) { toast('探测失败：' + e.message, true); })
+  return api('/api/servers').then(function (r) {
+    renderServers(r.servers);
+    lobbyReady = true;
+    // 重新整理後要把「上次選的那台」還原成鎖定狀態
+    var sel = state && state.selection && state.selection.server;
+    if (sel && !picked) selectServer(sel);
+    else if (picked) {
+      var row = $('servers').querySelector('.server[data-host="' + CSS.escape(String(picked.host)) + '"][data-port="' + picked.port + '"]');
+      if (row) row.setAttribute('aria-selected', 'true');
+    }
+  }).catch(function (e) { toast('探测失败：' + e.message, true); })
     .finally(function () { $('btnProbe').disabled = false; });
 }
 $('btnProbe').addEventListener('click', loadServers);
+/* 換路由（同一台伺服器換個位址連：區域網路那條不通就換 VPN 那條）。
+   footer 每 3 秒被 refresh() 重建，所以用委派。位址靠 picked.group 的下標，不再拆字串 ——
+   IPv6 的位址本身帶冒號，split(':') 會把它切爛。密碼用 'keep'：同一台，剛打的那串不能蓋掉。 */
+document.addEventListener('click', function (ev) {
+  var chip = ev.target.closest('button[data-route-idx]');
+  if (!chip || !picked) return;
+  var a = (picked.group || [])[parseInt(chip.getAttribute('data-route-idx'), 10)];
+  if (!a || keyOf(a) === keyOf(picked)) return;
+  selectServer({ host: a.host, port: a.port, name: picked.name, source: picked.source, __group: picked.group }, 'keep');
+  toast('改用 ' + displayAddr(a) + '（同一台服务器的其他地址）');
+});
+$('btnScan').addEventListener('click', scan);
+$('btnPlay').addEventListener('click', function () { play(false); });
+$('pickProfile').addEventListener('change', function () {
+  renderPicked();
+  var prof = currentProfile();
+  if (prof) api('/api/select-profile', { method: 'POST', body: { profileId: prof.id } }).catch(function () { /* 選角色失敗不擋人 */ });
+});
+
+$('fSearch').addEventListener('input', function () { searchQ = $('fSearch').value; renderServers(serverSnapshot); });
+$('fSearch').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape') { $('fSearch').value = ''; searchQ = ''; renderServers(serverSnapshot); }
+});
+
+// 點列 = 選它（輸址欄接著可以直接改，等於「用這台」）
+$('servers').addEventListener('click', function (ev) {
+  var row = ev.target.closest('.server');
+  if (!row) return;
+  selectRow(row);
+  $('btnPlay').focus();
+});
+
+// 鍵盤：↑↓ 走訪、Enter 玩、/ 聚焦搜尋。列表本身可聚焦，不需要 Tab 進去每一列。
+$('servers').addEventListener('keydown', function (ev) {
+  var rows = Array.prototype.slice.call($('servers').querySelectorAll('.server'));
+  if (!rows.length) return;
+  var i = rows.findIndex(function (r) { return r.getAttribute('aria-selected') === 'true'; });
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    var next = ev.key === 'ArrowDown' ? Math.min(rows.length - 1, i + 1) : Math.max(0, i - 1);
+    if (i < 0) next = 0;
+    selectRow(rows[next]);
+  } else if (ev.key === 'Enter' || ev.key === ' ') {
+    ev.preventDefault();
+    if (i >= 0) selectRow(rows[i]);
+    play(false);
+  }
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+    ev.preventDefault();
+    $('fSearch').focus();
+    $('fSearch').select();
+  }
+});
+/* 位址欄是手打用的：改完就鎖它，並且把它存進收藏 —— 只在記憶體裡鎖的話，
+   下一次刷新（3 秒）它就從列表消失，玩家會以為自己打錯了。
+   解析一律交給後端 parseAddress：前端不要自己 split(':')，IPv6 寫 [::1]:24888 時會切錯。
+   密碼欄一律不動，免得蓋掉剛打的密碼。 */
+/* strict=true（失焦那一條路）：沒有冒號就不存。打到一半「192」被 tab 走就存成一台
+   192:24888 的伺服器，玩家會在一堆收藏裡看到自己手滑的殘骸。
+   strict=false（按 Enter）：這是明確意圖，裸主機名也照預設埠存。 */
+function commitAddress(strict) {
+  var raw = $('fAddr').value.trim();
+  if (!raw) return Promise.resolve(false);
+  if (strict && raw.indexOf(':') < 0 && raw.charAt(0) !== '[') return Promise.resolve(false);
+  var prof = currentProfile();
+  return api('/api/select', { method: 'POST', body: { address: raw, source: 'manual', profileId: prof ? prof.id : undefined } })
+    .then(function (r) {
+      selectServer({ host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source }, 'keep');
+      loadServers();                       // 讓它出現在列表裡（並被探一次）
+      return true;
+    })
+    .catch(function (e) { toast('这个地址不能用：' + e.message, true); return false; });
+}
+$('fAddr').addEventListener('change', function () { commitAddress(true); });
+$('fAddr').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commitAddress(false); play(false); } });
+$('fPw').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') play(false); });
 
 function loadLogs() {
   $('btnLogs').disabled = true;

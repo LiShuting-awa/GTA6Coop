@@ -29,6 +29,13 @@ const TYPE_INFO_RES = 0x0b;
 /* ------------------------------------------------------------------ 路徑 */
 
 function findLarpRoot() {
+  // 明確指定優先：GTA6COOP_LARP 讓自測（以及第二套安裝）碰不到使用者真正的 LARP。
+  // 指定了卻無效時一律回 null —— 若退回候選清單，測試就會把設定寫進真安裝。
+  const forced = String(process.env.GTA6COOP_LARP || '').trim();
+  if (forced) {
+    const base = path.resolve(forced);
+    return fs.existsSync(path.join(base, 'bin', 'larp.exe')) ? base : null;
+  }
   const home = os.homedir();
   const candidates = [
     path.join(home, 'Desktop', 'larp'),
@@ -97,7 +104,7 @@ function detectPaths() {
     problems: [],
   };
   if (!larp) {
-    out.problems.push('找不到 LARP 安裝（需要含 bin\\larp.exe 的資料夾）');
+    out.problems.push('找不到 LARP 安装（需要含 bin\\larp.exe 的文件夹）');
     return out;
   }
   out.mods = path.join(larp, 'mods');
@@ -109,7 +116,7 @@ function detectPaths() {
   if (gameDir && fs.existsSync(path.join(gameDir, 'game_scarlett_master.exe'))) {
     out.game = gameDir;
   } else {
-    out.problems.push('LARP 的 game-dir.txt 沒有指向有效的遊戲資料夾（先跑一次「設置遊戲目錄」）');
+    out.problems.push('LARP 的 game-dir.txt 没指向有效的游戏文件夹（先跑一次“设置游戏目录”）');
   }
 
   // 存檔：data\<titleId>\saves\<num>\<guid>
@@ -127,9 +134,9 @@ function detectPaths() {
   if (titleDir) {
     const saveDir = findCurrentSave(titleDir);
     if (saveDir) out.saves = saveDir;
-    else out.problems.push('這個 LARP 目錄還沒有存檔（進遊戲存一次檔就會出現）');
+    else out.problems.push('这个 LARP 目录还没有存档（进游戏存一次档就会出现）');
   } else {
-    out.problems.push('找不到 LARP 的 data 目錄');
+    out.problems.push('找不到 LARP 的 data 目录');
   }
 
   out.ok = Boolean(out.larp && out.game && out.saves);
@@ -298,7 +305,7 @@ function probeServer(host, port, timeoutMs = 1200) {
       try { sock.close(); } catch { /* ignore */ }
       resolve(result);
     };
-    const timer = setTimeout(() => finish({ reachable: false, error: '沒有回應' }), timeoutMs);
+    const timer = setTimeout(() => finish({ reachable: false, error: '没有回应' }), timeoutMs);
     timer.unref?.();
 
     sock.on('error', () => finish({ reachable: false, error: 'socket 錯誤' }));
@@ -363,14 +370,16 @@ function parseAddress(input, defaultPort = DEFAULT_PORT) {
   let port = defaultPort;
   const colon = raw.lastIndexOf(':');
   if (colon > 0 && colon < raw.length - 1) {
-    const tail = raw.slice(colon + 1);
+    const tail = raw.slice(colon + 1).trim();          // 「host : 24888」也要能用
     if (/^\d{1,5}$/.test(tail)) {
-      host = raw.slice(0, colon);
+      host = raw.slice(0, colon).trim();
       port = parseInt(tail, 10);
     }
   }
   host = host.trim();
   if (!host || host.length > 64) return null;
+  // 純點號的主機名沒有意義，而且是相對路徑的樣子（'../../x' 去掉尾路徑就剩 '..'）
+  if (/^\.+$/.test(host)) return null;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
   // 主機名/IPv4 白名單：字母數字 . - _ ，以及 IPv6 的冒號與方括號。
   // 管線、空白、控制字元一律擋掉 —— 清單檔用 | 分隔，一個 | 就能改寫整行。
@@ -423,6 +432,27 @@ function sanitizeServerEntry(input, existing) {
   p.name = safeListName(input.name, `${addr.host}:${addr.port}`);
   p.password = safeListValue(str(input.password, p.password || '', 64));
   p.source = str(input.source, p.source || 'manual', 12);
+  // 其他路由（同一台伺服器的別個位址）。沒傳這個欄位時沿用既有的 ——
+  // 只改名字不該把路由抹掉，否則換路由救急的能力就跟著沒了。
+  if (input.routes !== undefined) {
+    const list = Array.isArray(input.routes)
+      ? input.routes
+      : (typeof input.routes === 'string' ? input.routes.split(/[,;\s]+/) : []);
+    const selfKey = serverKeyOf(addr);
+    const routes = [];
+    for (const raw of list.slice(0, 8)) {
+      const a = (raw && typeof raw === 'object' && raw.host)
+        ? parseAddress(`${raw.host}:${raw.port || ''}`, addr.port)
+        : parseAddress(raw, addr.port);
+      if (!a) continue;
+      const k = serverKeyOf(a);
+      if (k === selfKey || routes.some((r) => serverKeyOf(r) === k)) continue;
+      routes.push({ host: a.host, port: a.port });
+      if (routes.length >= 4) break;
+    }
+    if (routes.length) p.routes = routes;
+    else delete p.routes;
+  }
   p.addedAt = p.addedAt || new Date().toISOString();
   p.updatedAt = new Date().toISOString();
   return p;
@@ -431,14 +461,25 @@ function sanitizeServerEntry(input, existing) {
 // 加入或更新（以 host:port 為身分）。回 { book, entry, created }
 function upsertServer(input, existingBook) {
   const book = existingBook || loadBook();
-  const entry = sanitizeServerEntry(input, null);
-  if (!entry) return { book, entry: null, created: false, error: '位址不合法（例：192.168.1.20:24888）' };
+  // 先用位址找到同一 host:port 的既有記錄，再拿去當底：
+  // 只改名字（沒傳 password）時要沿用旧密碼，否則一編輯就把密碼抹成空字串。
+  const probe = parseAddress(
+    input && (input.host != null || input.port != null) ? `${input.host || ''}:${input.port || ''}` : input && input.address,
+    DEFAULT_PORT
+  );
+  const existing = probe ? book.servers.find((s) => serverKeyOf(s) === serverKeyOf(probe)) : null;
+  const entry = sanitizeServerEntry(input, existing || null);
+  if (!entry) return { book, entry: null, created: false, error: '地址不合法（例：192.168.1.20:24888）' };
   const key = serverKeyOf(entry);
   const idx = book.servers.findIndex((s) => serverKeyOf(s) === key);
   if (idx >= 0) {
-    book.servers[idx] = { ...book.servers[idx], ...entry, id: book.servers[idx].id, addedAt: book.servers[idx].addedAt };
+    const merged = { ...book.servers[idx], ...entry, id: book.servers[idx].id, addedAt: book.servers[idx].addedAt };
+    // 展開無法表達「這個欄位被清掉了」：舊記錄的 routes 會被 spread 復活，
+    // 所以傳了 routes 而乾淨的結果沒有時，要明確刪掉。
+    if (input && input.routes !== undefined && entry.routes === undefined) delete merged.routes;
+    book.servers[idx] = merged;
     saveBook(book);
-    return { book, entry: book.servers[idx], created: false };
+    return { book, entry: merged, created: false };
   }
   entry.id = 's' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');
   book.servers.unshift(entry);
@@ -468,7 +509,8 @@ function loadSelection() {
 
 function readSelectionField(patch) {
   const cur = loadSelection();
-  return { server: patch.server || cur.server, profileId: 'profileId' in patch ? patch.profileId : cur.profileId };
+  // undefined＝沒傳（保持原樣），null＝明確清掉。用 `in` 判会让 {profileId: undefined} 把角色清掉。
+  return { server: patch.server || cur.server, profileId: patch.profileId !== undefined ? patch.profileId : cur.profileId };
 }
 
 function saveSelection(sel) {
@@ -510,8 +552,8 @@ function writePluginServerList(serversFile, entries, preferredKey) {
     if (ordered.length >= PLUGIN_LIST_MAX) break;
   }
   const lines = [
-    '# 由 GTA6Coop 啟動器產生 —— 手改會被下次同步蓋掉。',
-    '# 要長期保留請在啟動器裡加入（遊戲內 F7 按 A 加的也會被外掛自己追加）。',
+    '# 由 GTA6Coop 启动器生成 —— 手改会被下次同步盖掉。',
+    '# 要长期保留请在启动器里添加（游戏内 F7 按 A 加的也会被插件自己追加）。',
     '',
     ...ordered.map((s) => `${safeListName(s.name, `${s.host}:${s.port}`)} | ${s.host}:${s.port} | ${safeListValue(s.password)}`),
   ];
@@ -553,15 +595,16 @@ function scanLan({ ports, timeoutMs = 1600, targets, onFound } = {}) {
     .slice(0, 32);
   return new Promise((resolve) => {
     const found = new Map();   // host:port -> result
-    const v6 = String(host || '').includes(':');
-    const sock = dgram.createSocket(v6 ? { type: 'udp6', ipv6Only: true } : 'udp4');
+    // 廣播只在 IPv4 做（targetList 已經只留 IPv4），所以一定是 udp4
+    const sock = dgram.createSocket('udp4');
     let closed = false;
     const finish = () => {
       if (closed) return;
       closed = true;
       clearTimeout(timer);
       try { sock.close(); } catch { /* ignore */ }
-      resolve([...found.values()].sort((a, b) => a.pingMs - b.pingMs));
+      // 同一台在每個介面都回一次 → 先合併成「一台一列」，再由快到慢排
+      resolve(groupRoutes([...found.values()]).sort((a, b) => a.pingMs - b.pingMs));
     };
     const started = Date.now();
     const timer = setTimeout(finish, timeoutMs);
@@ -611,9 +654,11 @@ function writePluginConfig(paths, profile, server) {
   let ini = readText(iniPath);
   if (!ini) ini = readText(path.join(__dirname, '..', 'plugin', 'GTA6Coop.ini.example')) || '';
 
+  // 一律寫成 `key = value`：原本 capture 的 prefix 只有到冒號（'host ='），
+  // 直接接上值會變成 'host =127.0.0.1'，看著像檔壞了。
   const setKey = (text, key, value) => {
-    const re = new RegExp('^(\\s*' + key + '\\s*=).*$', 'm');
-    if (re.test(text)) return text.replace(re, (m, prefix) => `${prefix}${value}`);
+    const re = new RegExp('^(\\s*)' + key + '\\s*=.*$', 'm');
+    if (re.test(text)) return text.replace(re, (m, indent) => `${indent}${key} = ${value}`);
     return text.replace(/\s*$/, '') + `\n${key} = ${value}\n`;
   };
   ini = setKey(ini, 'host', srv.host);
@@ -628,12 +673,13 @@ function writePluginConfig(paths, profile, server) {
 
   // 把啟動器的收藏整批同步給遊戲內 F7 列表，正在玩的排第一。
   // 這樣「在啟動器搜到 → 進遊戲按 F7」看到的是同一份清單。
+  // 玩過的一律先進收藏：不然清單只由 book 重建，這台會在下次啟動時凭空消失。
   const serversPath = resolveServersFile(mods);
-  const book = loadBook();
+  const { book } = upsertServer(
+    { host: srv.host, port: srv.port, name: srv.name, password: srv.password, source: srv.source },
+    loadBook()
+  );
   const entries = [...book.servers];
-  if (!entries.some((s) => serverKeyOf(s) === serverKeyOf(srv))) {
-    entries.unshift({ name: srv.name || `${srv.host}:${srv.port}`, host: srv.host, port: srv.port, password: srv.password || '' });
-  }
   const list = writePluginServerList(serversPath, entries, serverKeyOf(srv));
   return { iniPath, serversPath, listed: list.written };
 }
@@ -662,17 +708,17 @@ function launchError(message, code) {
 // 啟動前的檢查一律先做，免得進了遊戲才發現沒联机：啟動器最大的價值就是
 // 「按下玩就一定連得上，連不上會告訴你為什麼」。
 function assertLaunchable(paths, opts = {}) {
-  if (isGameRunning()) throw launchError('遊戲已經在執行中', 'ALREADY_RUNNING');
-  if (!paths.larp) throw launchError('找不到 LARP 安裝（需要含 bin\\larp.exe 的資料夾）', 'NO_LARP');
-  if (!paths.mods) throw launchError('LARP 目錄下沒有 mods 資料夾', 'NO_MODS');
-  if (!fs.existsSync(paths.launchScript)) throw launchError('找不到 LARP 啟動腳本：' + paths.launchScript, 'NO_SCRIPT');
+  if (isGameRunning()) throw launchError('游戏已经在运行中', 'ALREADY_RUNNING');
+  if (!paths.larp) throw launchError('找不到 LARP 安装（需要含 bin\\larp.exe 的文件夹）', 'NO_LARP');
+  if (!paths.mods) throw launchError('LARP 目录下没有 mods 文件夹', 'NO_MODS');
+  if (!fs.existsSync(paths.launchScript)) throw launchError('找不到 LARP 启动脚本：' + paths.launchScript, 'NO_SCRIPT');
   const plugin = path.join(paths.mods, 'GTA6Coop.asi');
   if (!fs.existsSync(plugin) && !opts.force) {
-    throw launchError('mods 裡沒有 GTA6Coop.asi —— 現在啟動會進得了遊戲但不會联机。把外掛放進 ' + paths.mods + ' 再按一次，或選「仍然啟動」', 'NO_PLUGIN');
+    throw launchError('mods 里没有 GTA6Coop.asi —— 现在启动能进游戏但不会联机。把外挂放进 ' + paths.mods + ' 再按一次，或选“照常启动”', 'NO_PLUGIN');
   }
   const vicehook = path.join(paths.mods, 'ViceHook.dll');
   if (!fs.existsSync(vicehook) && !opts.force) {
-    throw launchError('mods 裡沒有 ViceHook.dll（外掛的載入器），外掛不會被載起。請先安裝 ViceHook', 'NO_HOOK');
+    throw launchError('mods 里没有 ViceHook.dll（外挂的载入器），外挂不会被载起。请先安装 ViceHook', 'NO_HOOK');
   }
 }
 
@@ -700,7 +746,7 @@ function launchGame(paths, profile, mode, server, opts = {}) {
     profileName: profile.name,
     server: { host: srv.host, port: srv.port, name: srv.name || `${srv.host}:${srv.port}` },
   };
-  setSelected(srv);
+  setSelected(srv, profile.id);   // 用哪個角色啟動的，就要記成哪個 —— 否則面板顯示錯角色
   return { ...running, written };
 }
 
@@ -828,6 +874,41 @@ function collectKnownServers(paths) {
 }
 
 // 有限並發的探測池：一次全開會同時幾百個 UDP socket。
+/* 一台伺服器可能有幾個「能連进去的位址」：區域網路 IP、Radmin/Tailscale 那張卡、
+   loopback。廣播時它每個介面都回一次 —— 對玩家那是「一台」，不是三台。
+   指紋 = 名稱 + 人數上限 + Hz + 要不要密碼，且開機時間相差 ≤3 秒（同一輪掃描的
+   同一台必然幾乎相同）。任何一項不確定就寧可多列一列，也不把兩台朋友的伺服器
+   併成一台。群組順序沿用輸入順序（所以「選中的排最前」不會被排序打散），
+   代表位址 = 該群組最先出現的那個，其餘進 alternates。 */
+function routeFingerprint(r) {
+  if (!r.reachable || !r.serverName) return null;      // 無名字的伺服器不合併
+  return `${r.serverName}|${r.maxPlayers}|${r.hz}|${r.passwordRequired ? 1 : 0}`;
+}
+function groupRoutes(rows, uptimeTolerance = 3) {
+  const groups = [];
+  for (const r of rows || []) {
+    const fp = routeFingerprint(r);
+    let bucket = null;
+    if (fp) {
+      bucket = groups.find((g) => g.fp === fp
+        && Math.abs((g.primary.uptimeSec == null ? -1e9 : g.primary.uptimeSec)
+                  - (r.uptimeSec == null ? -1e9 : r.uptimeSec)) <= uptimeTolerance);
+    }
+    if (bucket) bucket.extra.push(r);
+    else groups.push({ fp, primary: r, extra: [] });
+  }
+  return groups.map((g) => {
+    const alts = g.extra
+      .slice()
+      .sort((a, b) => (a.pingMs == null ? 1e9 : a.pingMs) - (b.pingMs == null ? 1e9 : b.pingMs))
+      .map((a) => ({ host: a.host, port: a.port, pingMs: a.pingMs }));
+    const out = { ...g.primary };
+    if (alts.length) { out.alternates = alts; out.routes = alts.map((a) => `${a.host}:${a.port}`); }
+    else if (g.primary.routes) out.routes = g.primary.routes;
+    return out;
+  });
+}
+
 async function probePool(entries, timeoutMs = 1200, concurrency = 8) {
   const results = new Array(entries.length);
   let cursor = 0;
@@ -887,9 +968,9 @@ async function handle(req, res) {
     const limit = Math.min(60, Math.max(1, parseInt(url.searchParams.get('limit') || '60', 10) || 60));
     const toProbe = candidates.slice(0, limit);
     const rest = candidates.slice(limit);
-    const probed = await probePool(toProbe, 1200);
+    const probed = groupRoutes(await probePool(toProbe, 1200));
     json(res, 200, {
-      servers: [...probed, ...rest.map((e) => ({ ...e, reachable: false, probed: false, error: '未探測（列表太長）' }))],
+      servers: [...probed, ...rest.map((e) => ({ ...e, reachable: false, probed: false, error: '未探测（列表太长）' }))],
       total: candidates.length,
       probed: toProbe.length,
     });
@@ -908,9 +989,14 @@ async function handle(req, res) {
     if (Array.isArray(body.ports)) for (const x of body.ports) { const v = parseInt(x, 10); if (v > 0 && v <= 65535) ports.add(v); }
     const timeoutMs = Math.min(4000, Math.max(400, parseInt(body.timeoutMs, 10) || 1600));
     const found = await scanLan({ ports: [...ports], timeoutMs });
-    // 掃到的自動進收藏（不含密碼 —— 要密碼的會在連的時候問）
+    // 掃到的自動進收藏（不含密碼 —— 要密碼的會在連的時候問）。
+    // routes 一起存：萬一最好的那條路由不通，還能換 VPN 卡那條。
     for (const f of found) {
-      upsertServer({ host: f.host, port: f.port, name: f.serverName || `${f.host}:${f.port}`, source: 'lan' }, book);
+      upsertServer({
+        host: f.host, port: f.port,
+        name: f.serverName || `${f.host}:${f.port}`,
+        routes: f.routes, source: 'lan',
+      }, book);
     }
     json(res, 200, {
       found: found.map((f) => ({ ...f, name: f.serverName || `${f.host}:${f.port}` })),
@@ -946,7 +1032,7 @@ async function handle(req, res) {
     const body = await readJson(req);
     const paths = detectPaths();
     const addr = parseAddress(body.address || `${body.host || ''}:${body.port || ''}`, DEFAULT_PORT);
-    if (!addr) { json(res, 400, { error: '位址不合法（例：192.168.1.20:24888）' }); return; }
+    if (!addr) { json(res, 400, { error: '地址不合法（例：192.168.1.20:24888）' }); return; }
     const result = upsertServer({ ...addr, name: body.name, password: body.password, source: body.source || 'manual' }, null);
     if (!result.entry) { json(res, 400, { error: result.error }); return; }
     setSelected(result.entry, body.profileId);
@@ -960,7 +1046,7 @@ async function handle(req, res) {
     const data = loadProfiles();
     if (body.id) {
       const idx = data.profiles.findIndex((x) => x.id === body.id);
-      if (idx < 0) { json(res, 404, { error: '找不到這個角色' }); return; }
+      if (idx < 0) { json(res, 404, { error: '找不到这个角色' }); return; }
       data.profiles[idx] = sanitizeProfile(body, data.profiles[idx]);
       saveProfiles(data);
       json(res, 200, { profile: data.profiles[idx] });
@@ -981,7 +1067,7 @@ async function handle(req, res) {
     const action = mProfile[2];
     const data = loadProfiles();
     const idx = data.profiles.findIndex((x) => x.id === id);
-    if (idx < 0) { json(res, 404, { error: '找不到這個角色' }); return; }
+    if (idx < 0) { json(res, 404, { error: '找不到这个角色' }); return; }
     const profile = data.profiles[idx];
     const paths = detectPaths();
     const backupDir = path.join(SAVES_DIR, id);
@@ -1000,8 +1086,8 @@ async function handle(req, res) {
         return;
       }
       if (action === 'backup') {
-        if (!paths.saves) throw new Error('找不到目前存檔');
-        if (isGameRunning()) throw new Error('請先完全退出遊戲再備份');
+        if (!paths.saves) throw new Error('找不到当前存档');
+        if (isGameRunning()) throw new Error('请先完全退出游戏再备份');
         fs.rmSync(backupDir, { recursive: true, force: true });
         fs.mkdirSync(backupDir, { recursive: true });
         copyDir(paths.saves, path.join(backupDir, 'save'));
@@ -1018,10 +1104,10 @@ async function handle(req, res) {
         return;
       }
       if (action === 'restore') {
-        if (!paths.saves) throw new Error('找不到目前存檔');
-        if (isGameRunning()) throw new Error('請先完全退出遊戲再還原');
+        if (!paths.saves) throw new Error('找不到当前存档');
+        if (isGameRunning()) throw new Error('请先完全退出游戏再还原');
         const src = path.join(backupDir, 'save');
-        if (!fs.existsSync(src)) throw new Error('這個角色還沒有備份');
+        if (!fs.existsSync(src)) throw new Error('这个角色还没有备份');
         // 先自動快照目前存檔（出錯可回溯）
         const snapshot = path.join(backupDir, 'before-restore-' + Date.now());
         copyDir(paths.saves, snapshot);
@@ -1041,7 +1127,7 @@ async function handle(req, res) {
     const body = await readJson(req);
     const data = loadProfiles();
     const profile = data.profiles.find((x) => x.id === body.id);
-    if (!profile) { json(res, 404, { error: '找不到這個角色' }); return; }
+    if (!profile) { json(res, 404, { error: '找不到这个角色' }); return; }
     const paths = detectPaths();
     try {
       const info = launchGame(paths, profile, body.mode === 'S' ? 'S' : 'X', null, { force: Boolean(body.force) });
@@ -1069,7 +1155,7 @@ async function handle(req, res) {
     if (!profile && data.profiles.length === 1) profile = data.profiles[0];
     if (!profile && !body.createProfile) {
       json(res, 400, {
-        error: data.profiles.length ? '先選一個角色再按玩' : '還沒有角色 —— 建一個（名字與暱稱）就能開始',
+        error: data.profiles.length ? '先选一个角色再按玩' : '还没有角色 —— 建一个（名字与昵称）就能开始',
         code: 'NO_PROFILE',
         profiles: data.profiles.map((x) => ({ id: x.id, name: x.name, nickname: x.nickname })),
       });
@@ -1081,24 +1167,30 @@ async function handle(req, res) {
     const rawAddr = body.address || (body.host ? `${body.host}:${body.port || ''}` : null);
     if (rawAddr) {
       const addr = parseAddress(rawAddr, DEFAULT_PORT);
-      if (!addr) { json(res, 400, { error: '位址不合法（例：192.168.1.20:24888）', code: 'BAD_ADDRESS' }); return; }
+      if (!addr) { json(res, 400, { error: '地址不合法（例：192.168.1.20:24888）', code: 'BAD_ADDRESS' }); return; }
       server = addr;
     } else if (sel.server) {
       server = sel.server;
     } else if (profile.server && profile.server.host) {
       server = profile.server;
     }
-    if (!server) { json(res, 400, { error: '先選一台伺服器，或直接在下面輸入位址', code: 'NO_SERVER' }); return; }
+    if (!server) { json(res, 400, { error: '先选一台服务器，或在下面直接输地址', code: 'NO_SERVER' }); return; }
 
     // 位址已驗證，現在才建立角色（避免 400 也寫入 profiles.json）
     if (!profile && body.createProfile) {
       profile = sanitizeProfile(body.createProfile === true ? {} : body.createProfile, null);
       profile.id = 'p' + data.nextId++;
       profile.createdAt = new Date().toISOString();
+      // 用它玩的是哪台就記哪台。不蓋這一筆的話，新建角色的 server 停在 sanitizeProfile 的
+      // 預設 127.0.0.1:24888，而 collectKnownServers 会把角色的也併進列表 —— 大廳就多出一条
+      // 「✕ 没有回应」的死列，玩家从来没见过那个地址。
+      if (!body.createProfile || !body.createProfile.server) {
+        profile.server = { host: server.host, port: server.port, password: '' };   // 密碼只存收藏一份
+      }
       data.profiles.push(profile);
       saveProfiles(data);
     }
-    if (!profile) { json(res, 400, { error: '先建立一個角色', code: 'NO_PROFILE' }); return; }
+    if (!profile) { json(res, 400, { error: '先建立一个角色', code: 'NO_PROFILE' }); return; }
 
     // 密碼：請求 > 收藏裡這台的 > 角色存的（同位址才算）
     const bookEntry = loadBook().servers.find((s) => serverKeyOf(s) === serverKeyOf(server));
@@ -1114,13 +1206,13 @@ async function handle(req, res) {
     if (!body.force && !server.password) {
       const probe = await probeServer(server.host, server.port, 1200);
       if (probe.reachable && probe.passwordRequired) {
-        json(res, 200, { ok: false, needPassword: true, server, info: probe, error: '這台伺服器要密碼', code: 'NEED_PASSWORD' });
+        json(res, 200, { ok: false, needPassword: true, server, info: probe, error: '这台服务器要密码', code: 'NEED_PASSWORD' });
         return;
       }
       if (!probe.reachable) {
         json(res, 200, {
           ok: false, unreachable: true, server, probe,
-          error: `連不上 ${server.host}:${server.port} —— ${probe.error || '沒有回應'}。仍然要啟動的話按「照常啟動」，進遊戲後再按 F7 重連。`,
+          error: `连不上 ${server.host}:${server.port} —— ${probe.error || '没有回应'}。还是要启动的话按“照常启动”，进游戏后再按 F7 重连。`,
           code: 'UNREACHABLE',
         });
         return;
@@ -1141,7 +1233,7 @@ async function handle(req, res) {
         server: up.entry,
         profile: { id: profile.id, name: profile.name, nickname: profile.nickname },
         pluginInstalled,
-        warning: pluginInstalled ? undefined : '聯機外掛未安裝（mods\\GTA6Coop.asi 不存在）——遊戲會啟動，但不會有 F7 / 同步功能',
+        warning: pluginInstalled ? undefined : '联机外挂未安装（mods\\GTA6Coop.asi 不存在）——游戏会启动，但不会有 F7 / 同步功能',
       });
     } catch (err) {
       json(res, 400, { error: err.message, code: err.code || 'LAUNCH_FAILED', server, profileId: profile.id });
@@ -1153,7 +1245,7 @@ async function handle(req, res) {
     const body = await readJson(req);
     const data = loadProfiles();
     if (body.profileId && !data.profiles.some((x) => x.id === body.profileId)) {
-      json(res, 404, { error: '找不到這個角色' });
+      json(res, 404, { error: '找不到这个角色' });
       return;
     }
     saveSelection(readSelectionField({ server: loadSelection().server, profileId: body.profileId || null }));
@@ -1190,12 +1282,12 @@ function main() {
 
   server.listen(port, '127.0.0.1', () => {
     console.log(`[i] GTA6Coop Launcher ${LAUNCHER_VERSION} → http://127.0.0.1:${port}/`);
-    console.log(`[i] 資料目錄：${DATA_DIR}`);
+    console.log(`[i] 数据目录：${DATA_DIR}`);
     if (paths.larp) console.log(`[i] LARP：${paths.larp}`);
-    if (paths.game) console.log(`[i] 遊戲：${paths.game}`);
-    if (paths.saves) console.log(`[i] 存檔：${paths.saves}`);
+    if (paths.game) console.log(`[i] 游戏：${paths.game}`);
+    if (paths.saves) console.log(`[i] 存档：${paths.saves}`);
     for (const problem of paths.problems) console.log(`[!] ${problem}`);
-    console.log('[i] 按 Ctrl+C 結束');
+    console.log('[i] 按 Ctrl+C 退出');
   });
 
   const shutdown = () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
@@ -1210,7 +1302,7 @@ module.exports = {
   // 伺服器搜尋／啟動流程（launcher/test/launcher-test.js 直接打這些）
   DEFAULT_PORT, parseAddress, safeListName, safeListValue, sanitizeServerEntry,
   buildInfoReq, parseInfoRes, broadcastTargets, resolveServersFile, readIniKeys,
-  parsePluginServerList, writePluginServerList, collectKnownServers, probePool, scanLan,
+  parsePluginServerList, writePluginServerList, collectKnownServers, probePool, scanLan, groupRoutes,
   // 本機商店與啟動前檢查。注意：DATA_DIR 在模組載入時就決定，
   // 測這些之前先把 LOCALAPPDATA 指到暫存目錄，就會碰不到使用者的真資料。
   assertLaunchable, upsertServer, loadBook, saveBook, loadSelection, setSelected,
