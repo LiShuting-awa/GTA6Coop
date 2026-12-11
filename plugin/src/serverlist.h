@@ -60,6 +60,31 @@ inline bool SplitHostPort(const std::string& in, std::string& host, int& port) {
     std::string s = in;
     Trim(s);
     if (s.empty()) return false;
+
+    // [IPv6]:port 或 [IPv6]
+    if (s.front() == '[') {
+        size_t close = s.find(']');
+        if (close == std::string::npos) return false;
+        host = s.substr(1, close - 1);
+        if (close + 1 < s.size()) {
+            if (s[close + 1] != ':') return false;
+            std::string p = s.substr(close + 2);
+            if (p.empty()) return false;
+            for (char c : p) if (c < '0' || c > '9') return false;
+            int v = atoi(p.c_str());
+            if (v < 1 || v > 65535) return false;
+            port = v;
+        } else {
+            port = 24888;
+        }
+        return !host.empty();
+    }
+
+    // 未加方括號但含有 2 個以上 ':' → 視為純 IPv6 位址（用預設埠）
+    int colons = 0;
+    for (char c : s) if (c == ':') colons++;
+    if (colons >= 2) { host = s; port = 24888; return true; }
+
     size_t colon = s.rfind(':');
     if (colon != std::string::npos && colon + 1 < s.size()) {
         std::string p = s.substr(colon + 1);
@@ -77,6 +102,13 @@ inline bool SplitHostPort(const std::string& in, std::string& host, int& port) {
     host = s;
     port = 24888;
     return true;
+}
+
+// 顯示用：IPv6 要加方括號，否則 host:port 會有歧義
+inline std::string HostPortText(const std::string& host, int port) {
+    std::string h = host;
+    if (h.find(':') != std::string::npos && (h.empty() || h.front() != '[')) h = "[" + h + "]";
+    return h + ":" + std::to_string(port);
 }
 
 inline double NowMs() { return (double)GetTickCount64(); }
@@ -125,7 +157,7 @@ public:
             if (parts.size() == 1) {
                 std::string host; int port = 24888;
                 if (!SplitHostPort(parts[0], host, port)) continue;
-                e.name = host + ":" + std::to_string(port);
+                e.name = HostPortText(host, port);
                 e.host = host; e.port = port;
             } else {
                 e.name = parts[0];
@@ -133,7 +165,7 @@ public:
                 if (!SplitHostPort(parts[1], host, port)) continue;
                 e.host = host; e.port = port;
                 if (parts.size() >= 3) e.password = parts[2];
-                if (e.name.empty()) e.name = e.host + ":" + std::to_string(e.port);
+                if (e.name.empty()) e.name = HostPortText(e.host, e.port);
             }
             if (entries.size() >= 64) break;
             entries.push_back(e);
@@ -153,7 +185,7 @@ public:
             }
         }
         Entry e;
-        e.name = name.empty() ? (host + ":" + std::to_string(port)) : name;
+        e.name = name.empty() ? HostPortText(host, port) : name;
         e.host = host;
         e.port = port;
         e.password = password;

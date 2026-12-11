@@ -91,7 +91,8 @@ function parseSnapshot(buf) {
 
 // ===== 兩個客戶端 =====
 function makeClient(name, playerId) {
-  return { name, sock: dgram.createSocket('udp4'), id: 0, welcome: null, snapshots: [] };
+  const v6 = HOST.includes(':');
+    return { name, sock: dgram.createSocket(v6 ? { type: 'udp6', ipv6Only: true } : 'udp4'), id: 0, welcome: null, snapshots: [] };
 }
 
 const A = makeClient('阿明', 0);
@@ -121,7 +122,7 @@ function bindAndHello(c) {
         catch (e) { c.parseError = e.message; }
       }
     });
-    c.sock.bind(0, '127.0.0.1', () => {
+    c.sock.bind(0, HOST.includes(':') ? '::1' : '127.0.0.1', () => {
       const addr = c.sock.address();
       console.log(`  ${c.name} 綁定 ${addr.address}:${addr.port}`);
       c.sock.send(hello(c), PORT, HOST);

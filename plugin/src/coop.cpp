@@ -43,7 +43,7 @@ HMODULE g_hookModule = nullptr;
 // ===========================================================================
 // 常數
 // ===========================================================================
-#define GTA6COOP_VERSION "1.1.0"
+#define GTA6COOP_VERSION "1.2.0"
 static const char* kPluginTag = "[GTA6Coop] ";
 static const uint32_t kExpectedGameTimestamp = 1794606036u;  // Xbox Series v1.0.2.1
 static const uint32_t kExpectedHookMin = 0x00000300u;        // ViceHook >= 0.3.0 (0xMMmmpp)
@@ -950,7 +950,8 @@ static void DrawHud() {
         if (r.size() > 20) r = r.substr(0, 19) + "…";
         vh::g_api.drawText(r.c_str(), x, yy, fsMeta, kColBad, 0);
     } else {
-        snprintf(buf, sizeof(buf), "%s:%d", g_cfg.host.c_str(), g_cfg.port);
+        std::string hp = sl::HostPortText(g_cfg.host, g_cfg.port);
+        snprintf(buf, sizeof(buf), "%s", hp.c_str());
         vh::g_api.drawText(buf, x, yy, fsMeta, kColDim, 0);
     }
     yy += lh;
@@ -1062,7 +1063,8 @@ static void ConnectTo(const std::string& host, int port, const std::string& pass
         SendHello();
         if (vh::g_api.showNotification && g_cfg.notifications) {
             char b[160];
-            snprintf(b, sizeof(b), "GTA6Coop: 連線到 %s:%d", host.c_str(), port);
+            std::string hp2 = sl::HostPortText(host, port);
+        snprintf(b, sizeof(b), "GTA6Coop: 連線到 %s", hp2.c_str());
             vh::g_api.showNotification(b);
         }
     } else {

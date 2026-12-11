@@ -133,29 +133,45 @@ public:
         if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) { err = "WSAStartup 失敗"; return false; }
         wsa_ = true;
 
+        // IPv4 / IPv6 都支援：getaddrinfo 給 AF_UNSPEC，再依位址字面挑偏好。
+        // 位址若寫成 [::1]，先去掉方括號（getaddrinfo 不收方括號）。
+        std::string hostOnly = host;
+        if (hostOnly.size() >= 2 && hostOnly.front() == '[' && hostOnly.back() == ']') {
+            hostOnly = hostOnly.substr(1, hostOnly.size() - 2);
+        }
+        const bool wantV6 = hostOnly.find(':') != std::string::npos;
+
         addrinfo hints{};
-        hints.ai_family = AF_INET;
+        hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_DGRAM;
         hints.ai_protocol = IPPROTO_UDP;
         addrinfo* res = nullptr;
         char portStr[16];
         snprintf(portStr, sizeof(portStr), "%d", port);
-        if (getaddrinfo(host.c_str(), portStr, &hints, &res) != 0 || !res) {
+        if (getaddrinfo(hostOnly.c_str(), portStr, &hints, &res) != 0 || !res) {
             err = "無法解析主機: " + host;
             return false;
         }
-        sock_ = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+        // 挑第一個符合偏好的結果（IPv6 位址優先 IPv6；其餘優先 IPv4）
+        addrinfo* pick = nullptr;
+        for (addrinfo* ai = res; ai; ai = ai->ai_next) {
+            if (wantV6 ? (ai->ai_family == AF_INET6) : (ai->ai_family == AF_INET)) { pick = ai; break; }
+        }
+        if (!pick) pick = res;
+
+        sock_ = socket(pick->ai_family, pick->ai_socktype, pick->ai_protocol);
         if (sock_ == INVALID_SOCKET) {
             freeaddrinfo(res);
             err = "建立 socket 失敗";
             return false;
         }
         // 連上（UDP connect 只設定預設對端，不會發包）
-        if (connect(sock_, res->ai_addr, (int)res->ai_addrlen) != 0) {
+        if (connect(sock_, pick->ai_addr, (int)pick->ai_addrlen) != 0) {
             freeaddrinfo(res);
             err = "connect 失敗（伺服器位址不可達？）";
             return false;
         }
+        family_ = pick->ai_family;
         freeaddrinfo(res);
 
         u_long nonblocking = 1;
@@ -186,8 +202,11 @@ public:
     }
 
     bool ready() const { return sock_ != INVALID_SOCKET; }
+    // AF_INET / AF_INET6（給日誌與選單顯示用）
+    int  family() const { return family_; }
 
 private:
     SOCKET sock_ = INVALID_SOCKET;
     bool   wsa_ = false;
+    int    family_ = AF_UNSPEC;
 };

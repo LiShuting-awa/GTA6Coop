@@ -261,7 +261,7 @@ public:
             }
 
             bool isConnected = (e.port == info.connectedPort && e.host == info.connectedHost);
-            std::string nm = e.name.empty() ? (e.host + ":" + std::to_string(e.port)) : e.name;
+            std::string nm = e.name.empty() ? sl::HostPortText(e.host, e.port) : e.name;
             if (nm.size() > 22) nm = nm.substr(0, 21) + "…";
 
             float ty = ry + 0.008f;
@@ -272,7 +272,7 @@ public:
             text(nm.c_str(), colName, ty, 0.0165f,
                  isConnected ? kText : (isSel ? kText : kDimText), 0);
 
-            std::string addr = e.host + ":" + std::to_string(e.port);
+            std::string addr = sl::HostPortText(e.host, e.port);
             if (addr.size() > 24) addr = addr.substr(0, 23) + "…";
             text(addr.c_str(), colAddr, ty + 0.001f, 0.0130f, kFaint, 0);
 

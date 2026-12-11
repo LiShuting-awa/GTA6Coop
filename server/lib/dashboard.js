@@ -22,7 +22,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const P = require('./protocol.js');
 
-const PANEL_VERSION = '1.1.0';
+const PANEL_VERSION = '1.2.0';
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MAX_EVENTS = 60;
 const HISTORY_POINTS = 60; // 60 筆 × 1 秒 ≈ 最近 60 秒

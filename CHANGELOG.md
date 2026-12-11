@@ -5,6 +5,27 @@
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-11
+
+### 新增 — IPv6 / 公網連線
+
+- **中繼伺服器預設 dual-stack**：同一顆 `udp6` socket（`ipv6Only: false`）同時收 IPv4 與 IPv6；
+  系統沒有 IPv6 時自動退回 `udp4`，既有 IPv4 玩家完全不受影響
+- **插件支援 IPv6**：`getaddrinfo` 改 `AF_UNSPEC`，依位址字面挑偏好；`[::1]:24888` 方括號寫法可用；
+  選單/HUD 顯示 IPv6 時自動加方括號
+- **伺服器清單** `[IPv6]:port` 解析（`SplitHostPort`），未加括號的純 IPv6 使用預設埠
+- **工具**：`check-server.ps1`、`verify-wire.js`、`sim-players.js`、啟動器 `probeServer`/`parseAddress`
+  全部支援 IPv6；日誌/事件用正規化位址（`::ffff:1.2.3.4` → `1.2.3.4`）
+- 遠端部署包 README 新增「公網 IPv6」章節（DDNS AAAA、朋友端也要 IPv6、否則走 Radmin VPN）
+
+### 驗證
+
+- 本機 dual-stack relay：`udp :::24999 family=IPv6 (dual-stack)`
+- IPv4 客戶端（127.0.0.1）與 IPv6 客戶端（::1）都通過 `check-server`（RTT 4 ms）與 `verify-wire`（18/18）
+- 伺服器自測 27/27；插件 MinGW 編譯通過（604.4 KB）
+- 尚未在遊戲內用公網 IPv6 實測（需要一次真實 v6 環境）
+
+
 ### 變更 — 遊戲內 UI 重做（去 AI 味）
 
 - **F7 選單**：拿掉青色強調與左側粗亮條，改成近黑面板 + 灰階層次 + **單一琥珀強調色**；

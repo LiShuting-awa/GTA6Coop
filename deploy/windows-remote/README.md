@@ -77,3 +77,18 @@ powershell -ExecutionPolicy Bypass -File .\check-server.ps1 -Server 26.x.x.x -Po
 - Radmin VPN 是你的虛擬區網，**只有加入同一個網路的人才連得到**，比直接開對外埠安全
 - 面板是純 HTTP 且只綁本機，不要改成 `--bind 0.0.0.0`
 - 這台電腦不要同時跑 HFS 之類的檔案服務並開放到公網；要分享檔案建議用 GitHub Release
+
+## 七、公網連線（IPv6）
+
+這台電腦有公網 IPv6 的話，朋友不必裝 Radmin VPN 也能連（**對方也要有 IPv6**）。
+
+1. 查 IPv6：安裝腳本會列出來，或在那台電腦開 `ipconfig`，找不是 `fe80::` 開頭的那個
+2. 朋友端填位址時**一定要方括號**：
+
+   ```text
+   阿明的伺服器 | [2408:xxxx:xxxx::1]:24888 |
+   ```
+
+3. relay 從 v1.2.0 起預設 **dual-stack**，同時收 IPv4 與 IPv6，不需要額外參數
+4. IPv6 前綴可能因重開機/ISP 變動 → 建議用支援 **AAAA** 記錄的 DDNS（DuckDNS、Cloudflare）
+5. 朋友沒有 IPv6（部分第四台/舊路由器）→ 用 Radmin VPN 那條路

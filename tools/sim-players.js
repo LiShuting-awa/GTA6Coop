@@ -28,7 +28,7 @@ const CENTER = { x: -5361.31, y: 3481.35, z: 66.81 };
 
 const clients = [];
 for (let i = 0; i < COUNT; i++) {
-  const sock = dgram.createSocket('udp4');
+  const sock = dgram.createSocket(HOST.includes(':') ? { type: 'udp6', ipv6Only: true } : 'udp4');
   const c = {
     i, sock, id: 0, seq: 0,
     name: NAMES[i % NAMES.length],
@@ -41,7 +41,7 @@ for (let i = 0; i < COUNT; i++) {
     if (buf.length < 8 || buf.readUInt32LE(0) !== MAGIC) return;
     if (buf[5] === T.WELCOME) { c.id = buf.readUInt32LE(8); console.log(`[+] ${c.name} 加入 playerId=${c.id}`); }
   });
-  sock.bind(0, HOST, () => {
+  sock.bind(0, HOST.includes(':') ? '::1' : HOST, () => {
     const hello = pkt(T.HELLO, [w32(0x1000 + i), w32(0), str8(c.name), w64(MODEL), w8(1)]);
     sock.send(hello, PORT, HOST);
   });
