@@ -53,6 +53,14 @@ $files = @(Get-ChildItem $pkg -Recurse -File)
 $bytes = ($files | Measure-Object Length -Sum).Sum
 Write-Host ("[i] 內容 {0} 個檔案，{1:N1} MB" -f $files.Count, ($bytes / 1MB)) -ForegroundColor Cyan
 
+# Windows PowerShell 5.1 只認「有 BOM 的 UTF-8」；沒有 BOM 會把中文讀成亂碼並解析失敗。
+# 所以打包時把 .ps1 全部轉成 UTF-8 with BOM。
+$utf8bom = New-Object System.Text.UTF8Encoding($true)
+Get-ChildItem $pkg -Recurse -File -Filter '*.ps1' | ForEach-Object {
+    $text = [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8)
+    [IO.File]::WriteAllText($_.FullName, $text, $utf8bom)
+}
+Write-Host "[i] 已把 .ps1 轉成 UTF-8 with BOM（PowerShell 5.1 相容）" -ForegroundColor Cyan
 if (Test-Path $OutPath) { Remove-Item $OutPath -Force }
 Compress-Archive -Path (Join-Path $pkg '*') -DestinationPath $OutPath -CompressionLevel Optimal
 $size = (Get-Item $OutPath).Length
