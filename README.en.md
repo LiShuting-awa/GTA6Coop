@@ -11,7 +11,7 @@ it searches your network and lists what answers.)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#requirements)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#server-and-dashboard)
-[![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-informational.svg)](CHANGELOG.md)
 
 [繁體中文](README.md) · [Server deployment](deploy/README.md) · [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md)
 

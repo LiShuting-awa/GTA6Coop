@@ -9,7 +9,7 @@ Xbox Series 版《GTA VI》，讓連同一台伺服器的玩家互相看到彼�
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#系統需求)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](#伺服器與面板)
-[![Version](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-informational.svg)](CHANGELOG.md)
 
 [English](README.en.md) · [伺服器部署](deploy/README.md) · [通訊協定](docs/PROTOCOL.md) · [變更記錄](CHANGELOG.md)
 
