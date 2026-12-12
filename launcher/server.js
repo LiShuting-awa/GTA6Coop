@@ -18,8 +18,9 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const dgram = require('node:dgram');
+const net = require('node:net');
 
-const LAUNCHER_VERSION = '0.1.0';
+const LAUNCHER_VERSION = '1.2.0';
 const PROTOCOL_VERSION = 2;
 const DEFAULT_PORT = 24888;          // 與 server/index.js 的預設 --port、plugin ini 的 port 一致
 const MAGIC = 0x50433647;            // 'G6CP'
@@ -308,7 +309,16 @@ function probeServer(host, port, timeoutMs = 1200) {
     const timer = setTimeout(() => finish({ reachable: false, error: '没有回应' }), timeoutMs);
     timer.unref?.();
 
-    sock.on('error', () => finish({ reachable: false, error: 'socket 錯誤' }));
+    sock.on('error', (err) => {
+      const code = err && err.code ? err.code : '';
+      let msg = 'socket 錯誤';
+      if (code === 'ENETUNREACH') msg = '本機沒有可用的 IPv6 路由';
+      else if (code === 'EHOSTUNREACH') msg = '位址不可達（對方不在線或防火牆阻擋）';
+      else if (code === 'ENETDOWN') msg = '網路未連線';
+      else if (code === 'EACCES') msg = '被系統封鎖（防火牆 / 權限）';
+      else if (code) msg = code;
+      finish({ reachable: false, error: msg, code });
+    });
     sock.on('message', (buf) => {
       const info = parseInfoRes(buf);
       if (!info) return;                     // 不是我們的封包，繼續等
@@ -317,7 +327,7 @@ function probeServer(host, port, timeoutMs = 1200) {
 
     try {
       sock.send(buildInfoReq(), port, host, (err) => {
-        if (err) finish({ reachable: false, error: err.message });
+        if (err) finish({ reachable: false, error: err.code === 'ENETUNREACH' ? '本機沒有可用的 IPv6 路由' : err.message, code: err.code });
       });
     } catch (err) {
       finish({ reachable: false, error: err.message });
@@ -368,12 +378,32 @@ function parseAddress(input, defaultPort = DEFAULT_PORT) {
   raw = raw.replace(/[/\\].*$/, '');                   // 容許尾部帶路徑
   let host = raw;
   let port = defaultPort;
-  const colon = raw.lastIndexOf(':');
-  if (colon > 0 && colon < raw.length - 1) {
-    const tail = raw.slice(colon + 1).trim();          // 「host : 24888」也要能用
-    if (/^\d{1,5}$/.test(tail)) {
-      host = raw.slice(0, colon).trim();
+  if (raw.startsWith('[')) {
+    // [IPv6]:port 或 [IPv6]
+    const close = raw.indexOf(']');
+    if (close < 0) return null;
+    host = raw.slice(1, close).trim();
+    const rest = raw.slice(close + 1).trim();
+    if (rest) {
+      if (!rest.startsWith(':')) return null;
+      const tail = rest.slice(1).trim();
+      if (!/^\d{1,5}$/.test(tail)) return null;
       port = parseInt(tail, 10);
+    }
+  } else {
+    const colons = (raw.match(/:/g) || []).length;
+    if (colons >= 2) {
+      // 裸 IPv6（例如 2408:8226::1）→ 整串都是位址，用預設埠
+      host = raw;
+    } else {
+      const colon = raw.lastIndexOf(':');
+      if (colon > 0 && colon < raw.length - 1) {
+        const tail = raw.slice(colon + 1).trim();        // 「host : 24888」也要能用
+        if (/^\d{1,5}$/.test(tail)) {
+          host = raw.slice(0, colon).trim();
+          port = parseInt(tail, 10);
+        }
+      }
     }
   }
   host = host.trim();
@@ -383,11 +413,19 @@ function parseAddress(input, defaultPort = DEFAULT_PORT) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
   // 主機名/IPv4 白名單：字母數字 . - _ ，以及 IPv6 的冒號與方括號。
   // 管線、空白、控制字元一律擋掉 —— 清單檔用 | 分隔，一個 | 就能改寫整行。
-  if (!/^[A-Za-z0-9._\-]+$/.test(host) && !/^\[[0-9A-Fa-f:.]+\]$/.test(host)) return null;
-  if (host.includes('[')) host = host.slice(1, -1);
+  const isV6 = host.includes(':');
+  if (!isV6 && !/^[A-Za-z0-9._\-]+$/.test(host)) return null;
+  // IPv6 用 Node 內建驗證（含 zone id 如 fe80::1%eth0）
+  if (isV6 && !net.isIPv6(host.split('%')[0])) return null;
   return { host, port };
 }
 
+// 顯示/寫檔用：IPv6 要加方括號，否則 host:port 會被切錯
+function formatHostPort(host, port) {
+  const h = String(host == null ? '' : host);
+  const wrapped = h.includes(':') && !h.startsWith('[') ? `[${h}]` : h;
+  return `${wrapped}:${port}`;
+}
 // 寫進清單檔的名字必須無害：LAN 掃到的名稱來自網路上的 UDP 回應，是不可信輸入。
 // 去掉 | （分隔符）、換行（可以插入整行）、控制字元，再截到外掛的上限 32 bytes。
 function safeListName(raw, fallback) {
@@ -425,7 +463,7 @@ function safeListValue(raw) {
 function sanitizeServerEntry(input, existing) {
   const p = existing ? { ...existing } : {};
   const str = (v, def, max) => (typeof v === 'string' ? v.slice(0, max) : def);
-  const addr = parseAddress(input.host != null || input.port != null ? `${input.host || ''}:${input.port || ''}` : input.address, p.port || DEFAULT_PORT);
+  const addr = parseAddress(input.host != null || input.port != null ? formatHostPort(input.host, input.port) : input.address, p.port || DEFAULT_PORT);
   if (!addr) return null;
   p.host = addr.host;
   p.port = addr.port;
@@ -442,7 +480,7 @@ function sanitizeServerEntry(input, existing) {
     const routes = [];
     for (const raw of list.slice(0, 8)) {
       const a = (raw && typeof raw === 'object' && raw.host)
-        ? parseAddress(`${raw.host}:${raw.port || ''}`, addr.port)
+        ? parseAddress(formatHostPort(raw.host, raw.port || addr.port), addr.port)
         : parseAddress(raw, addr.port);
       if (!a) continue;
       const k = serverKeyOf(a);
@@ -555,7 +593,7 @@ function writePluginServerList(serversFile, entries, preferredKey) {
     '# 由 GTA6Coop 启动器生成 —— 手改会被下次同步盖掉。',
     '# 要长期保留请在启动器里添加（游戏内 F7 按 A 加的也会被插件自己追加）。',
     '',
-    ...ordered.map((s) => `${safeListName(s.name, `${s.host}:${s.port}`)} | ${s.host}:${s.port} | ${safeListValue(s.password)}`),
+    ...ordered.map((s) => `${safeListName(s.name, formatHostPort(s.host, s.port))} | ${formatHostPort(s.host, s.port)} | ${safeListValue(s.password)}`),
   ];
   fs.writeFileSync(serversFile, lines.join('\r\n') + '\r\n', 'utf8');
   return { written: ordered.length, path: serversFile };
@@ -1031,7 +1069,7 @@ async function handle(req, res) {
   if (method === 'POST' && p === '/api/select') {
     const body = await readJson(req);
     const paths = detectPaths();
-    const addr = parseAddress(body.address || `${body.host || ''}:${body.port || ''}`, DEFAULT_PORT);
+    const addr = parseAddress(body.address || formatHostPort(body.host, body.port), DEFAULT_PORT);
     if (!addr) { json(res, 400, { error: '地址不合法（例：192.168.1.20:24888）' }); return; }
     const result = upsertServer({ ...addr, name: body.name, password: body.password, source: body.source || 'manual' }, null);
     if (!result.entry) { json(res, 400, { error: result.error }); return; }
@@ -1164,7 +1202,7 @@ async function handle(req, res) {
 
     // 2) 伺服器：明確指定 > 選中的 > 角色自己存的那台
     let server = null;
-    const rawAddr = body.address || (body.host ? `${body.host}:${body.port || ''}` : null);
+    const rawAddr = body.address || (body.host ? formatHostPort(body.host, body.port) : null);
     if (rawAddr) {
       const addr = parseAddress(rawAddr, DEFAULT_PORT);
       if (!addr) { json(res, 400, { error: '地址不合法（例：192.168.1.20:24888）', code: 'BAD_ADDRESS' }); return; }
@@ -1197,7 +1235,7 @@ async function handle(req, res) {
     server = {
       host: server.host,
       port: server.port,
-      name: server.name || (bookEntry && bookEntry.name) || `${server.host}:${server.port}`,
+      name: server.name || (bookEntry && bookEntry.name) || formatHostPort(server.host, server.port),
       password: body.password != null ? safeListValue(body.password)
         : (bookEntry && bookEntry.password) || (serverKeyOf(server) === serverKeyOf(profile.server) ? profile.server.password : '') || '',
     };
@@ -1212,7 +1250,7 @@ async function handle(req, res) {
       if (!probe.reachable) {
         json(res, 200, {
           ok: false, unreachable: true, server, probe,
-          error: `连不上 ${server.host}:${server.port} —— ${probe.error || '没有回应'}。还是要启动的话按“照常启动”，进游戏后再按 F7 重连。`,
+          error: `连不上 ${formatHostPort(server.host, server.port)} —— ${probe.error || '没有回应'}。还是要启动的话按“照常启动”，进游戏后再按 F7 重连。`,
           code: 'UNREACHABLE',
         });
         return;
