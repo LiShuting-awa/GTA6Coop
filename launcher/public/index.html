@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff" id="metaTheme">
+<title>GTA6Coop 启动器</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg-base: #ffffff;
+    --bg-sidebar: #f7f7f8;
+    --bg-card: #ffffff;
+    --bg-subtle: #f3f4f6;
+    --bg-hover: rgba(0, 0, 0, 0.04);
+    --bg-active: #ececef;
+    --bg-input: #ffffff;
+    --bg-bubble: #f4f4f5;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-strong: rgba(0, 0, 0, 0.14);
+    --text-1: #18181b;
+    --text-2: #3f3f46;
+    --text-3: #71717a;
+    --text-4: #a1a1aa;
+    --accent: #18181b;
+    --accent-fg: #ffffff;
+    --accent-hover: #27272a;
+    --brand: #d97757;
+    --brand-subtle: rgba(217, 119, 87, 0.12);
+    --good: #16a34a;
+    --good-bg: rgba(22, 163, 74, 0.10);
+    --good-border: rgba(22, 163, 74, 0.24);
+    --warn: #d97706;
+    --warn-bg: rgba(217, 119, 6, 0.10);
+    --warn-border: rgba(217, 119, 6, 0.26);
+    --bad: #dc2626;
+    --bad-bg: rgba(220, 38, 38, 0.09);
+    --bad-border: rgba(220, 38, 38, 0.24);
+    --shadow-composer: 0 2px 14px rgba(0, 0, 0, 0.05);
+    --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.16);
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-full: 9999px;
+    --sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg-base: #18181b;
+    --bg-sidebar: #111113;
+    --bg-card: #202024;
+    --bg-subtle: #27272c;
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    --bg-active: rgba(217, 119, 87, 0.14);
+    --bg-input: #1b1b1f;
+    --bg-bubble: #202024;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-1: #f4f4f5;
+    --text-2: #d4d4d8;
+    --text-3: #a1a1aa;
+    --text-4: #71717a;
+    --accent: #d97757;
+    --accent-fg: #180b06;
+    --accent-hover: #e48565;
+    --brand: #d97757;
+    --brand-subtle: rgba(217, 119, 87, 0.15);
+    --good: #22c55e;
+    --good-bg: rgba(34, 197, 94, 0.12);
+    --good-border: rgba(34, 197, 94, 0.30);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.12);
+    --warn-border: rgba(245, 158, 11, 0.30);
+    --bad: #ef4444;
+    --bad-bg: rgba(239, 68, 68, 0.12);
+    --bad-border: rgba(239, 68, 68, 0.32);
+    --shadow-composer: 0 4px 20px rgba(0, 0, 0, 0.30);
+    --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-base);
+    color: var(--text-1);
+    font-family: var(--sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  .mono { font-family: var(--mono); }
+
+  .app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+  }
+
+  /* ================= 左侧边栏（ChatGPT/Claude/Antigravity 风格） ================= */
+  .sidebar {
+    width: 300px;
+    flex: 0 0 300px;
+    height: 100%;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .sidebar-header {
+    padding: 14px 14px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 9px;
+    background: var(--brand);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: -0.4px;
+  }
+  .brand-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .brand-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.25;
+  }
+  .brand-ver {
+    font-size: 11px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-2);
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-icon:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-1); }
+
+  .btn-new-profile {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-1);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn-new-profile:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+
+  .sidebar-tools {
+    padding: 4px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .search-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-input-wrap .search-icon {
+    position: absolute;
+    left: 10px;
+    font-size: 13px;
+    color: var(--text-4);
+    pointer-events: none;
+  }
+  .search-input-wrap input {
+    width: 100%;
+    height: 34px;
+    padding: 0 30px 0 30px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    color: var(--text-1);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .search-input-wrap input:focus { border-color: var(--border-strong); }
+  .search-input-wrap .kbd-hint {
+    position: absolute;
+    right: 8px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: var(--text-4);
+    background: var(--bg-subtle);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    pointer-events: none;
+  }
+
+  .scan-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .port-wrap {
+    flex: 0 0 82px;
+    display: flex;
+    align-items: center;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 0 7px;
+    height: 30px;
+  }
+  .port-wrap span { font-size: 11px; color: var(--text-4); margin-right: 4px; }
+  .port-wrap input {
+    width: 100%;
+    background: none;
+    border: none;
+    outline: none;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text-2);
+  }
+  .btn-scan-lan {
+    flex: 1;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    transition: all 0.15s;
+  }
+  .btn-scan-lan:hover { color: var(--text-1); border-color: var(--border-strong); background: var(--bg-hover); }
+  .btn-probe-icon {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-3);
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+  .btn-probe-icon:hover { color: var(--text-1); border-color: var(--border-strong); background: var(--bg-hover); }
+
+  .scan-status-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-3);
+    padding: 0 2px;
+  }
+
+  .sidebar-nav {
+    display: flex;
+    padding: 4px 12px 8px;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 6px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-3);
+    border-radius: var(--r-sm);
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { color: var(--text-1); background: var(--bg-hover); }
+  .nav-btn.active {
+    color: var(--text-1);
+    background: var(--bg-card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    font-weight: 600;
+  }
+
+  .sidebar-list-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sidebar-list-container::-webkit-scrollbar { width: 5px; }
+  .sidebar-list-container::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+
+  .servers {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    outline: none;
+  }
+  .server {
+    padding: 9px 11px;
+    border-radius: var(--r-md);
+    background: transparent;
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .server:hover {
+    background: var(--bg-hover);
+  }
+  .server[aria-selected="true"] {
+    background: var(--bg-active);
+    border-color: var(--border-strong);
+  }
+  .server-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .server .nm {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .server .via {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-3);
+    margin-left: 4px;
+  }
+  .server-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+  .server .endpoint {
+    font-family: var(--mono);
+    color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .server .st {
+    flex-shrink: 0;
+    max-width: 135px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .server-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .server-status::before {
+    content: "";
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .profiles {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .profile {
+    padding: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .profile-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .profile-id { font-size: 10px; color: var(--text-4); font-family: var(--mono); }
+  .profile h3 { font-size: 13.5px; font-weight: 600; color: var(--text-1); }
+  .profile-nick { font-size: 12px; color: var(--text-3); }
+  .profile-server {
+    padding: 5px 8px;
+    background: var(--bg-subtle);
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-2);
+  }
+  .profile-meta { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag {
+    padding: 2px 6px;
+    font-size: 10.5px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    color: var(--text-3);
+  }
+  .tag.on { color: var(--good); border-color: var(--good-border); background: var(--good-bg); }
+  .tag.off { text-decoration: line-through; opacity: 0.6; }
+  .profile-backup { font-size: 11px; color: var(--text-3); }
+  .profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .profile-actions .btn {
+    padding: 3px 8px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-2);
+    background: var(--bg-card);
+  }
+  .profile-actions .btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-strong); }
+  .profile-actions .btn.good { color: var(--good); border-color: var(--good-border); }
+  .profile-actions .btn.bad { color: var(--bad); border-color: var(--bad-border); }
+
+  .sidebar-footer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .footer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pill {
+    padding: 2px 8px;
+    border-radius: var(--r-full);
+    font-size: 10.5px;
+    border: 1px solid var(--border);
+    color: var(--text-3);
+    background: var(--bg-card);
+    white-space: nowrap;
+  }
+  .pill.ok { color: var(--good); border-color: var(--good-border); background: var(--good-bg); }
+  .pill.warn { color: var(--warn); border-color: var(--warn-border); background: var(--warn-bg); }
+  .pill.bad { color: var(--bad); border-color: var(--bad-border); background: var(--bad-bg); }
+
+  /* ================= 主对话区域（极简现代聊天窗口） ================= */
+  .chat-main {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-base);
+  }
+
+  .chat-header {
+    height: 54px;
+    flex: 0 0 54px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-base);
+  }
+  .picked-target {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .picked-target .who {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .picked-target .where {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+    font-family: var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .btn.via {
+    padding: 2px 8px;
+    font-size: 11px;
+    color: var(--brand);
+    background: var(--brand-subtle);
+    border: 1px solid rgba(217, 119, 87, 0.30);
+    border-radius: var(--r-full);
+    transition: all 0.15s;
+  }
+  .btn.via:hover {
+    background: var(--brand);
+    color: #ffffff;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .session-tag {
+    padding: 3px 9px;
+    border-radius: var(--r-full);
+    font-size: 11px;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+    color: var(--text-3);
+    background: var(--bg-subtle);
+  }
+  .session-tag.accent {
+    color: var(--good);
+    border-color: var(--good-border);
+    background: var(--good-bg);
+  }
+  .btn-header {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.15s;
+  }
+  .btn-header:hover { color: var(--text-1); border-color: var(--border-strong); background: var(--bg-hover); }
+
+  .chat-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 28px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .chat-feed::-webkit-scrollbar { width: 6px; }
+  .chat-feed::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+
+  .chat-msg {
+    display: flex;
+    gap: 14px;
+    max-width: 780px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .chat-msg.user {
+    justify-content: flex-end;
+  }
+  .msg-avatar {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    color: var(--brand);
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .msg-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg-author {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-1);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .msg-time { font-size: 11px; font-weight: 400; color: var(--text-4); }
+
+  .chat-bubble {
+    padding: 14px 18px;
+    background: var(--bg-bubble);
+    border-radius: var(--r-lg);
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text-2);
+  }
+  .chat-bubble p { margin-bottom: 6px; }
+  .chat-bubble p:last-child { margin-bottom: 0; }
+  .chat-bubble strong { color: var(--text-1); font-weight: 600; }
+
+  .user-bubble {
+    max-width: 78%;
+    padding: 11px 16px;
+    background: var(--bg-bubble);
+    border-radius: var(--r-lg);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-1);
+  }
+
+  .telemetry-card {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+  }
+  .tele-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .tele-lbl { font-size: 11px; color: var(--text-3); letter-spacing: 0.2px; }
+  .tele-val { font-size: 16px; font-weight: 600; color: var(--text-1); font-family: var(--mono); }
+  .tele-val.accent { color: var(--good); }
+  .tele-val.pink { color: var(--warn); }
+  .tele-sub { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .logs-card {
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .logs-header {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--text-3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .logs {
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--text-2);
+    max-height: 210px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .paths {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .paths b { color: var(--text-2); font-weight: 600; }
+  .paths .problem {
+    margin-top: 6px;
+    padding: 8px 10px;
+    background: var(--bad-bg);
+    border: 1px solid var(--bad-border);
+    border-radius: var(--r-sm);
+    color: var(--bad);
+  }
+
+  /* ================= 底部对话输入条（仿当前聊天窗底部输入框） ================= */
+  .chat-bottom-bar {
+    padding: 10px 28px 18px;
+    background: var(--bg-base);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .chat-input-box {
+    max-width: 780px;
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-composer);
+    padding: 12px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .chat-input-box:focus-within {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-subtle);
+  }
+  .input-main-row input {
+    width: 100%;
+    border: none;
+    background: none;
+    outline: none;
+    font-size: 14px;
+    color: var(--text-1);
+  }
+  .input-main-row input::placeholder {
+    color: var(--text-4);
+  }
+  .input-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .input-tools-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tool-pill-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .tool-pill-select select {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-1);
+    cursor: pointer;
+  }
+  .tool-pill-pw {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    width: 150px;
+  }
+  .tool-pill-pw input {
+    width: 100%;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-1);
+    font-size: 12px;
+  }
+
+  .btn-play-send {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 16px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.15s ease, transform 0.05s ease;
+    white-space: nowrap;
+  }
+  .btn-play-send:hover { background: var(--accent-hover); }
+  .btn-play-send:active { transform: scale(0.98); }
+  .btn-play-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .chat-hints {
+    margin-top: 8px;
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--text-4);
+  }
+
+  /* ================= 角色表单模态框 ================= */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    width: 440px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-modal);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 15px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
+  .modal-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .form label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .form input[type="text"], .form input[type="number"], .form input[type="password"] {
+    height: 34px;
+    padding: 0 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-sm);
+    color: var(--text-1);
+    font-size: 13px;
+    outline: none;
+  }
+  .form input:focus { border-color: var(--brand); }
+  .form .checks {
+    display: flex;
+    gap: 16px;
+    padding: 4px 0;
+  }
+  .form .checks label {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .modal-footer {
+    padding: 12px 18px;
+    background: var(--bg-sidebar);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn-modal-cancel {
+    padding: 6px 14px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+  }
+  .btn-modal-cancel:hover { color: var(--text-1); border-color: var(--border-strong); }
+  .btn-modal-save {
+    padding: 6px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent-fg);
+    background: var(--accent);
+    border-radius: var(--r-sm);
+  }
+  .btn-modal-save:hover { background: var(--accent-hover); }
+
+  #toast {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    font-size: 13px;
+    color: var(--text-1);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 200;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.bad { border-color: var(--bad-border); color: var(--bad); }
+
+  .empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .empty-icon { font-size: 22px; color: var(--brand); }
+  .empty .hint { font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+  .problem {
+    padding: 8px 12px;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--r-sm);
+    color: var(--warn);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">VI</div>
+        <div class="brand-info">
+          <div class="brand-title">GTA6Coop</div>
+          <div class="brand-ver" id="verinfo">启动器 v1.2.0</div>
+        </div>
+      </div>
+      <div class="sidebar-top-actions">
+        <button class="btn-icon" id="btnTheme" title="切换浅色 / 深色主题">☾</button>
+        <button class="btn-new-profile" id="btnNew" title="创建新的游戏角色配置">＋ 新角色</button>
+      </div>
+    </div>
+
+    <div class="sidebar-tools">
+      <div class="search-input-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="search" id="fSearch" placeholder="按名称或地址搜索..." autocomplete="off">
+        <span class="kbd-hint">/</span>
+      </div>
+      <div class="scan-row">
+        <div class="port-wrap" title="指定广播扫描端口，多个用逗号隔开">
+          <span>#</span>
+          <input type="text" id="fPorts" placeholder="24888" autocomplete="off">
+        </div>
+        <button class="btn-scan-lan" id="btnScan" title="广播搜索同一网段内的服务器">搜索局域网</button>
+        <button class="btn-probe-icon" id="btnProbe" title="重新探测列表中的服务器">⟳</button>
+      </div>
+      <div class="scan-status-line">
+        <span>网络探测状态</span>
+        <span class="pill" id="pillScan">未在扫</span>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <button class="nav-btn active" id="tabBtnServers">服务器</button>
+      <button class="nav-btn" id="tabBtnProfiles">角色 (<span id="profileCount">0</span>)</button>
+      <button class="nav-btn" id="tabBtnPaths">系统自检</button>
+    </div>
+
+    <div class="sidebar-list-container">
+      <div id="viewServers" style="display:flex; flex-direction:column; gap:4px;">
+        <div class="servers" id="servers" role="listbox" aria-label="服务器列表" tabindex="0">
+          <div class="empty"><div>正在载入服务器...</div></div>
+        </div>
+      </div>
+
+      <div id="viewProfiles" style="display:none;">
+        <div class="profiles" id="profiles"></div>
+      </div>
+
+      <div id="viewPaths" style="display:none;">
+        <div class="paths" id="paths"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="footer-pills">
+        <span class="pill" id="pillGame">游戏：—</span>
+        <span class="pill" id="pillPaths">路径：—</span>
+        <span class="pill" id="pillSave">存档：—</span>
+        <span class="pill" id="pillMods">外挂：—</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="chat-main">
+    <header class="chat-header">
+      <div class="picked-target" id="picked">
+        <span class="who">还没选服务器</span>
+        <span class="where">点左侧列表选择，或在下方输入地址</span>
+      </div>
+      <div class="header-actions">
+        <div class="session-tag" id="statSession">OFFLINE</div>
+        <button class="btn-header" id="btnStop" style="display:none; color:var(--bad); border-color:var(--bad-border);">停止游戏</button>
+        <button class="btn-header" id="btnLogs">游戏日志</button>
+      </div>
+    </header>
+
+    <div class="chat-feed" id="chatFeed">
+      <div class="chat-msg">
+        <div class="msg-avatar">✦</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>GTA6Coop 联机助手</span>
+            <span class="msg-time">就绪</span>
+          </div>
+          <div class="chat-bubble">
+            <p><strong>你好！欢迎使用 GTA6Coop 联机启动器。</strong></p>
+            <p>从左侧选择局域网发现的服务器，或在下方直接输入目标地址。选好角色后点击右下角「启动游戏」即可进入游戏。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-msg">
+        <div class="msg-avatar">◈</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>连接遥测与环境</span>
+          </div>
+          <div class="telemetry-card">
+            <div class="tele-item">
+              <span class="tele-lbl">服务器可达</span>
+              <span class="tele-val accent" id="statServers">—</span>
+              <span class="tele-sub" id="statServersNote">尚未探测</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-lbl">联机配置</span>
+              <span class="tele-val pink" id="statProfiles">0</span>
+              <span class="tele-sub" id="statProfilesNote">角色数</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-lbl">游戏进程</span>
+              <span class="tele-val" id="statSessionNote">游戏未运行</span>
+              <span class="tele-sub">Xbox Series 模式</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-lbl">系统状态</span>
+              <span class="tele-val" id="statEnv">—</span>
+              <span class="tele-sub" id="statEnvNote">检查中</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-msg" id="logsMsgWrap" style="display:none;">
+        <div class="msg-avatar">≡</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>游戏运行日志</span>
+          </div>
+          <div class="logs-card">
+            <div class="logs-header">
+              <span>最近运行记录</span>
+              <span style="font-size:10.5px; color:var(--text-4);">自动截取最后 120 行</span>
+            </div>
+            <div class="logs" id="logs">按「游戏日志」读取...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-bottom-bar">
+      <div class="chat-input-box">
+        <div class="input-main-row">
+          <input type="text" id="fAddr" placeholder="输入服务器地址 (例如: 192.168.1.20:24888)..." aria-label="服务器地址" autocomplete="off">
+        </div>
+        <div class="input-toolbar">
+          <div class="input-tools-left">
+            <div class="tool-pill-select" title="选择使用的联机角色">
+              <span>👤</span>
+              <select id="pickProfile" aria-label="用哪个角色进这台"></select>
+            </div>
+            <div class="tool-pill-pw" title="服务器密码 (若需要)">
+              <span>🔒</span>
+              <input type="password" id="fPw" placeholder="密码 (若需要)" maxlength="64" autocomplete="off">
+            </div>
+          </div>
+          <button class="btn-play-send" id="btnPlay">
+            <span>▷</span> 启动游戏
+          </button>
+        </div>
+      </div>
+      <div class="chat-hints">
+        <span>Enter 启动游戏</span>
+        <span>/ 快速搜索</span>
+        <span>↑↓ 切换服务器</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="formPanel">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="formTitle">新增角色</div>
+      <button class="btn-modal-cancel" id="btnCancel">✕</button>
+    </div>
+    <div class="modal-body form">
+      <input type="hidden" id="f_id">
+      <label>角色名称<input type="text" id="f_name" maxlength="32" placeholder="例：主线角色"></label>
+      <label>游戏内昵称<input type="text" id="f_nick" maxlength="24" placeholder="其他玩家看到的名字"></label>
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:8px;">
+        <label>服务器地址<input type="text" id="f_host" placeholder="127.0.0.1"></label>
+        <label>端口<input type="number" id="f_port" value="24888" min="1" max="65535"></label>
+      </div>
+      <label>密码（可空）<input type="password" id="f_pass" maxlength="64" placeholder="无密码请留空"></label>
+      <label>同步频率 Hz<input type="number" id="f_hz" value="20" min="5" max="50"></label>
+      <div class="checks">
+        <label><input type="checkbox" id="f_anim" checked> 走路动画</label>
+        <label><input type="checkbox" id="f_veh" checked> 载具同步</label>
+        <label><input type="checkbox" id="f_wpn" checked> 武器显示</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" id="btnCancel2">取消</button>
+      <button class="btn-modal-save" id="btnSave">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+var $ = function (id) { return document.getElementById(id); };
+var state = null;
+var serverSnapshot = [];
+
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  var meta = $('metaTheme');
+  if (meta) meta.setAttribute('content', dark ? '#18181b' : '#ffffff');
+  var btn = $('btnTheme');
+  if (btn) btn.textContent = dark ? '☀' : '☾';
+  try { localStorage.setItem('g6coop_theme', dark ? 'dark' : 'light'); } catch (e) {}
+  try {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ type: 'theme', dark: !!dark });
+    }
+  } catch (e) {}
+}
+
+(function initTheme() {
+  var saved = null;
+  try { saved = localStorage.getItem('g6coop_theme'); } catch (e) {}
+  applyTheme(saved === 'dark');
+})();
+
+if ($('btnTheme')) {
+  $('btnTheme').addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark';
+    applyTheme(!cur);
+  });
+}
+
+function n(v, d) { return (v === undefined || v === null || v === '') ? d : v; }
+function esc(s) {
+  return String(n(s, '')).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fmtBytes(b) {
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+function fmtTime(iso) {
+  if (!iso) return '—';
+  var d = new Date(iso);
+  if (isNaN(d)) return '—';
+  return d.toLocaleString();
+}
+
+var toastTimer = null;
+function toast(msg, bad) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ''; }, 4200);
+}
+
+function api(path, opts) {
+  opts = opts || {};
+  return fetch(path, {
+    method: opts.method || 'GET',
+    headers: { 'content-type': 'application/json' },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) {
+        var e = new Error(j.error || ('HTTP ' + r.status));
+        e.code = j.code;
+        throw e;
+      }
+      return j;
+    });
+  });
+}
+
+function renderHeader() {
+  var s = state;
+  $('verinfo').textContent = 'v' + s.launcherVersion + ' · proto v' + s.protocolVersion;
+  var g = $('pillGame');
+  if (s.running.game) { g.className = 'pill warn'; g.textContent = '运行中 (PID ' + s.running.pid + ')'; }
+  else { g.className = 'pill'; g.textContent = '游戏未运行'; }
+  if ($('btnStop')) $('btnStop').style.display = s.running.game ? 'inline-flex' : 'none';
+
+  var pp = $('pillPaths');
+  pp.className = 'pill ' + (s.paths.ok ? 'ok' : 'bad');
+  pp.textContent = '路径：' + (s.paths.ok ? '正常' : '异常');
+
+  var ps = $('pillSave');
+  ps.className = 'pill ' + (s.save.found ? 'ok' : 'warn');
+  ps.textContent = '存档：' + (s.save.found ? (s.save.files + '文件') : '未找到');
+
+  var pm = $('pillMods');
+  var modsOk = s.mods.viceHook && s.mods.plugin;
+  pm.className = 'pill ' + (modsOk ? 'ok' : 'bad');
+  pm.textContent = '外挂：' + (modsOk ? '已安装' : '缺少');
+}
+
+function renderSummary() {
+  var profiles = state.profiles || [];
+  var reachable = serverSnapshot.filter(function (s) { return s.reachable; }).length;
+  var problems = (state.paths.problems || []).length;
+  $('statProfiles').textContent = profiles.length;
+  $('statProfilesNote').textContent = profiles.length ? '配置已就绪' : '创建第一个角色';
+  $('statServers').textContent = serverSnapshot.length ? reachable + ' / ' + serverSnapshot.length : '—';
+  $('statServersNote').textContent = serverSnapshot.length ? '在线 / 总数' : '尚未探测';
+  $('statSession').textContent = state.running.game ? 'ONLINE' : 'OFFLINE';
+  $('statSession').className = 'session-tag ' + (state.running.game ? 'accent' : '');
+  $('statSessionNote').textContent = state.running.game ? 'PID ' + state.running.pid + ' 运行中' : '游戏未运行';
+  $('statEnv').textContent = state.paths.ok ? 'READY' : 'CHECK';
+  $('statEnv').className = 'tele-val ' + (state.paths.ok ? 'accent' : 'pink');
+  $('statEnvNote').textContent = problems ? problems + ' 项路径待处理' : '组件检查通过';
+}
+
+function renderProfiles() {
+  var box = $('profiles');
+  box.innerHTML = '';
+  var profiles = state.profiles || [];
+  $('profileCount').textContent = profiles.length;
+  if (!profiles.length) {
+    box.innerHTML = '<div class="empty"><div class="empty-icon">✦</div><div>还没有角色配置</div><span class="hint">点击上方“＋ 新角色”创建第一个配置。</span></div>';
+    return;
+  }
+  profiles.forEach(function (p, index) {
+    var el = document.createElement('div');
+    el.className = 'profile';
+    var sync = p.sync || {};
+    var server = p.server || {};
+    var tags = [
+      '<span class="tag ' + (sync.anim ? 'on' : 'off') + '">动画</span>',
+      '<span class="tag ' + (sync.vehicle ? 'on' : 'off') + '">载具</span>',
+      '<span class="tag ' + (sync.weapon ? 'on' : 'off') + '">武器</span>'
+    ].join('');
+    var backup = p.hasBackup && p.backup
+      ? '存档备份：' + fmtBytes(p.backup.bytes) + ' · ' + fmtTime(p.backup.at)
+      : '存档备份：无';
+    el.innerHTML =
+      '<div class="profile-top"><div><div class="profile-id">#' + String(index + 1).padStart(2, '0') + '</div><h3>' + esc(p.name) + '</h3><div class="profile-nick">@' + esc(p.nickname) + '</div></div><span class="tag">' + esc(p.hz) + ' Hz</span></div>' +
+      '<div class="profile-server"><span>' + esc(server.host) + ':' + esc(server.port) + '</span></div>' +
+      '<div class="profile-meta">' + tags + '</div>' +
+      '<div class="profile-backup">' + esc(backup) + '</div>' +
+      '<div class="profile-actions">' +
+      '<button class="btn good" data-act="launchX" data-id="' + esc(p.id) + '">启动（X）</button>' +
+      '<button class="btn" data-act="launchS" data-id="' + esc(p.id) + '">启动（S）</button>' +
+      '<button class="btn" data-act="apply" data-id="' + esc(p.id) + '">套用设置</button>' +
+      '<button class="btn" data-act="backup" data-id="' + esc(p.id) + '">备份存档</button>' +
+      '<button class="btn" data-act="restore" data-id="' + esc(p.id) + '"' + (p.hasBackup ? '' : ' disabled') + '>还原存档</button>' +
+      '<button class="btn" data-act="edit" data-id="' + esc(p.id) + '">编辑</button>' +
+      '<button class="btn bad" data-act="delete" data-id="' + esc(p.id) + '">删除</button>' +
+      '</div>';
+    box.appendChild(el);
+  });
+}
+
+var picked = null;
+var searchQ = '';
+var lobbyReady = false;
+var playSeq = 0;
+var playInFlight = false;
+
+function keyOf(s) { return String(s.host).toLowerCase() + ':' + s.port; }
+function sameServer(a, b) { return !!a && !!b && keyOf(a) === keyOf(b); }
+
+function asEndpoint(a) {
+  if (!a) return null;
+  if (typeof a === 'object') {
+    var h = String(a.host == null ? '' : a.host).trim();
+    var p = Number(a.port);
+    return h && p >= 1 && p <= 65535 ? { host: h, port: p } : null;
+  }
+  var s = String(a).trim();
+  var m = s.match(/^\[([^\]]+)\]:(\d{1,5})$/);
+  if (m) return { host: m[1], port: parseInt(m[2], 10) };
+  var i = s.lastIndexOf(':');
+  if (i <= 0 || i === s.length - 1) return null;
+  var tail = s.slice(i + 1);
+  if (!/^\d{1,5}$/.test(tail)) return null;
+  var port = parseInt(tail, 10);
+  var host = s.slice(0, i);
+  return host && port >= 1 && port <= 65535 ? { host: host, port: port } : null;
+}
+
+function displayHost(a) {
+  var e = asEndpoint(a);
+  if (!e) return String(a == null ? '' : a);
+  return e.host.indexOf(':') >= 0 ? '[' + e.host + ']' : e.host;
+}
+function displayAddr(a) {
+  var e = asEndpoint(a);
+  return e ? displayHost(e) + ':' + e.port : String(a == null ? '' : a);
+}
+
+function visibleServers() {
+  var q = searchQ.trim().toLowerCase();
+  if (!q) return serverSnapshot;
+  return serverSnapshot.filter(function (s) {
+    var hay = String(s.name || '') + ' ' + displayAddr(s) + ' ' +
+      rowAlternates(s).map(displayAddr).join(' ');
+    return hay.toLowerCase().indexOf(q) >= 0;
+  });
+}
+
+function rowAlternates(s) {
+  var out = [];
+  var add = function (a) {
+    var one = asEndpoint(a);
+    if (!one) return;
+    if (keyOf(one) === keyOf(s)) return;
+    if (out.every(function (o) { return keyOf(o) !== keyOf(one); })) out.push(one);
+  };
+  (s.alternates || []).forEach(add);
+  (s.routes || []).forEach(add);
+  var hit = bookEntryFor(s);
+  if (hit && hit.routes) hit.routes.forEach(add);
+  return out;
+}
+
+function rowHolds(sel, s) {
+  if (!sel) return false;
+  return sameServer(sel, s) || rowAlternates(s).some(function (a) { return keyOf(a) === keyOf(sel); });
+}
+
+function altListOf(el) {
+  var raw = el && el.getAttribute ? el.getAttribute('data-alts') : null;
+  if (!raw) return [];
+  try { return (JSON.parse(raw) || []).map(asEndpoint).filter(Boolean); }
+  catch (e) { return []; }
+}
+
+function serverRow(s) {
+  var status = s.reachable
+    ? (s.players + '/' + s.maxPlayers + ' 人 · ' + s.pingMs + ' ms' + (s.passwordRequired ? ' · 密码' : ''))
+    : (s.error || '没有回应');
+  var color = s.reachable ? (s.pingMs < 60 ? 'var(--good)' : (s.pingMs < 140 ? 'var(--warn)' : 'var(--bad)')) : 'var(--bad)';
+  var via = s.source === 'lan' ? '局域网' : (s.source === 'played' ? '玩过' : (s.source === 'plugin' ? '列表' : ''));
+  var on = rowHolds(picked, s);
+  var alts = rowAlternates(s);
+  return '<div class="server" role="option" aria-selected="' + (on ? 'true' : 'false') + '"' +
+    ' data-host="' + esc(s.host) + '" data-port="' + esc(s.port) + '" data-name="' + esc(s.name) + '"' +
+    ' data-src="' + esc(s.source || 'manual') + '"' +
+    (alts.length ? ' data-alts="' + esc(JSON.stringify(alts)) + '"' : '') + '>' +
+    '<div class="server-head-row">' +
+      '<span class="nm">' + esc(s.name) + (via ? '<span class="via">· ' + via + '</span>' : '') +
+      (alts.length ? '<span class="via" title="同一台服务器的其他地址">· ' + (alts.length + 1) + ' 路由</span>' : '') + '</span>' +
+      '<span class="st" style="color:' + color + '" title="' + esc(status) + '"><span class="server-status">' + esc(status) + '</span></span>' +
+    '</div>' +
+    '<div class="server-sub-row">' +
+      '<span class="endpoint">' + esc(displayAddr(s)) + '</span>' +
+    '</div></div>';
+}
+
+function renderServers(list) {
+  serverSnapshot = list || [];
+  renderSummary();
+  var box = $('servers');
+  if (!serverSnapshot.length) {
+    picked = null;
+    box.innerHTML = '<div class="empty"><div class="empty-icon">✦</div><div>还没有任何服务器记录</div>' +
+      '<span class="hint">按上方“搜索局域网”，或在下方输入地址（例：192.168.1.20:24888）。</span></div>';
+    renderPicked();
+    return;
+  }
+  var rows = visibleServers();
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty"><div class="empty-icon">⌕</div><div>没有匹配“' + esc(searchQ.trim()) + '”的服务器</div>' +
+      '<span class="hint">共有 ' + serverSnapshot.length + ' 台记录。换个关键字，或搜索局域网。</span>' +
+      (picked ? '<div class="problem" style="margin-top:8px">已锁定的 ' + esc(displayAddr(picked)) + ' 被隐藏，按启动仍会连接。</div>' : '') + '</div>';
+    renderPicked();
+    return;
+  }
+  box.innerHTML = rows.map(serverRow).join('');
+  if (picked && !rows.some(function (s) { return rowHolds(picked, s); })) {
+    box.insertAdjacentHTML('afterbegin',
+      '<div class="problem">已锁定的 ' + esc(displayAddr(picked)) + ' 被上方筛选隐藏，按启动仍会连接。</div>');
+  }
+  renderPicked();
+}
+
+function renderPicked() {
+  var el = $('picked');
+  if (!el) return;
+  var prof = currentProfile();
+  if (!picked) {
+    el.innerHTML = '<span class="who">还没选服务器</span><span class="where">点左侧列表选择，或在下方输入地址</span>';
+  } else {
+    var alts = [];
+    (picked.group || []).forEach(function (a, i) { if (keyOf(a) !== keyOf(picked)) alts.push({ a: a, i: i }); });
+    el.innerHTML = '<span class="who">' + esc(picked.name || displayAddr(picked)) + '</span>' +
+      '<span class="where"><span>' + esc(displayAddr(picked)) + (picked.password ? ' · 已存密码' : '') + '</span>' +
+      (alts.length ? alts.map(function (o) {
+        return '<button class="btn via" data-route-idx="' + o.i + '" title="这条不通就改用 ' +
+          esc(displayAddr(o.a)) + '（同一台服务器）">' + esc(displayHost(o.a)) + '</button>';
+      }).join('') : '') + '</span>';
+  }
+  if (playInFlight) return;
+  $('btnPlay').innerHTML = '<span>▷</span> 启动游戏（' + (prof ? esc(prof.name) : '新角色') + '）';
+}
+
+function pickedFromRow(row) {
+  return {
+    host: row.getAttribute('data-host'),
+    port: parseInt(row.getAttribute('data-port'), 10),
+    name: row.getAttribute('data-name'),
+    source: row.getAttribute('data-src') || 'manual',
+  };
+}
+
+function renderProfilePicker() {
+  var sel = $('pickProfile');
+  var list = (state && state.profiles) || [];
+  var want = (state && state.selection && state.selection.profileId) || sel.value;
+  sel.innerHTML = list.length
+    ? list.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('')
+    : '<option value="">新角色</option>';
+  if (want) sel.value = want;
+  if (!sel.value && list.length) sel.value = list[0].id;
+}
+
+function play(force) {
+  var addr = $('fAddr').value.trim();
+  if (!addr) { toast('先选一台服务器，或在下方输入地址', true); $('fAddr').focus(); return; }
+  var prof = currentProfile();
+  var body = {
+    address: addr,
+    password: $('fPw').value,
+    profileId: prof ? prof.id : undefined,
+    createProfile: prof ? undefined : { name: '默认角色', nickname: '玩家' },
+    force: !!force,
+  };
+  var seq = ++playSeq;
+  var btn = $('btnPlay');
+  playInFlight = true;
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳</span> ' + (force ? '启动中…' : '检查中…');
+  var restore = function () {
+    if (seq !== playSeq) return;
+    playInFlight = false;
+    btn.disabled = false;
+    btn.innerHTML = '<span>▷</span> 启动游戏（' + (currentProfile() ? esc(currentProfile().name) : '新角色') + '）';
+  };
+  api('/api/play', { method: 'POST', body: body }).then(function (r) {
+    if (r.needPassword) {
+      restore();
+      toast('「' + r.server.name + '」需要密码 —— 填入密码栏后再按启动', true);
+      $('fPw').focus();
+      return;
+    }
+    if (r.unreachable) {
+      if (confirm(r.error + '\n\n（取消就换一台服务器）')) play(true);
+      else { restore(); toast('已取消启动'); }
+      return;
+    }
+    var group = picked && keyOf(picked) === keyOf(r.server) ? picked.group : null;
+    picked = { host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source };
+    picked.group = group || [picked];
+    picked.password = $('fPw').value || undefined;
+    toast('已启动（PID ' + r.running.pid + '）· ' + r.server.name + '。首次载入需 1~2 分钟'
+      + (r.warning ? '\n' + r.warning : ''), !r.warning);
+    renderPicked();
+    refresh();
+    loadServers();
+    restore();
+  }).catch(function (e) {
+    if (e.code === 'NO_PLUGIN' || e.code === 'NO_HOOK') {
+      if (confirm(e.message + '\n\n（取消就先去装好；确定就照样启动）')) play(true);
+      else { restore(); toast('已取消启动'); }
+      return;
+    }
+    restore();
+    toast('启动失败：' + e.message, true);
+    if (e.code === 'ALREADY_RUNNING') refresh();
+  });
+}
+
+function parsePortsField(raw) {
+  var out = [];
+  String(raw == null ? '' : raw).split(/[,;\s]+/).forEach(function (tok) {
+    if (!tok) return;
+    var range = tok.match(/^(\d{1,5})\s*-\s*(\d{1,5})$/);
+    if (range) {
+      var a = parseInt(range[1], 10), b = parseInt(range[2], 10);
+      if (a > b) { var t = a; a = b; b = t; }
+      for (var p = a; p <= b && out.length < 12; p++) out.push(p);
+      return;
+    }
+    var v = parseInt(tok, 10);
+    if (String(v) === tok && v >= 1 && v <= 65535 && out.indexOf(v) < 0) out.push(v);
+  });
+  return out.filter(function (p) { return p >= 1 && p <= 65535; }).slice(0, 12);
+}
+
+function scan() {
+  var pill = $('pillScan');
+  var btn = $('btnScan');
+  var ports = parsePortsField($('fPorts').value);
+  pill.className = 'pill warn';
+  pill.textContent = '正在广播…';
+  btn.disabled = true;
+  var dots = 0;
+  var ticker = setInterval(function () {
+    dots = (dots + 1) % 4;
+    pill.textContent = '正在广播' + '.'.repeat(dots);
+  }, 400);
+  api('/api/discover', { method: 'POST', body: { ports: ports.length ? ports : undefined, timeoutMs: 2200 } }).then(function (r) {
+    clearInterval(ticker);
+    var hits = r.found || [];
+    toast(hits.length ? ('局域网找到 ' + hits.length + ' 台服务器') : ('局域网没有回应（已问过 ' + r.ports.join(',') + '）'), !hits.length);
+    refresh();
+    return api('/api/servers?limit=60');
+  }).then(function (res) {
+    renderServers(res.servers);
+    if (res.servers.length) selectServer(res.servers[0]);
+  }).catch(function (e) {
+    toast('扫描失败：' + e.message, true);
+  }).finally(function () {
+    clearInterval(ticker);
+    pill.className = 'pill';
+    pill.textContent = '未在扫';
+    btn.disabled = false;
+  });
+}
+
+function bookEntryFor(srv) {
+  var list = (state && state.book) || [];
+  return list.filter(function (b) { return keyOf(b) === keyOf(srv); })[0] || null;
+}
+
+function routeGroupFor(srv) {
+  var rows = serverSnapshot || [];
+  var base = srv;
+  for (var i = 0; i < rows.length; i++) {
+    if (keyOf(rows[i]) === keyOf(srv)) { base = rows[i]; break; }
+    if (rowAlternates(rows[i]).some(function (a) { return keyOf(a) === keyOf(srv); })) { base = rows[i]; break; }
+  }
+  var first = asEndpoint(base);
+  if (!first) return [];
+  var out = [first];
+  rowAlternates(base).forEach(function (a) {
+    if (out.every(function (o) { return keyOf(o) !== keyOf(a); })) out.push(a);
+  });
+  var mine = asEndpoint(srv);
+  if (mine && out.every(function (o) { return keyOf(o) !== keyOf(mine); })) out.push(mine);
+  return out;
+}
+
+function selectServer(srv, fillPw) {
+  var e = asEndpoint(srv);
+  if (!e) return null;
+  picked = { host: e.host, port: e.port, name: srv.name || '', source: srv.source || 'manual' };
+  picked.group = srv.__group || routeGroupFor(srv);
+  var hit = bookEntryFor(picked);
+  if (hit) { picked.name = hit.name || picked.name; picked.source = hit.source || picked.source; }
+  $('fAddr').value = displayAddr(picked);
+  if (fillPw !== 'keep') $('fPw').value = (hit && hit.password) || '';
+  var box = $('servers');
+  box.querySelectorAll('.server[aria-selected="true"]').forEach(function (el) { el.setAttribute('aria-selected', 'false'); });
+  var row = box.querySelector('.server[data-host="' + CSS.escape(String(picked.host)) + '"][data-port="' + picked.port + '"]');
+  if (!row) {
+    row = Array.prototype.filter.call(box.querySelectorAll('.server'), function (el) {
+      return altListOf(el).some(function (a) { return keyOf(a) === keyOf(picked); });
+    })[0] || null;
+  }
+  if (row) { row.setAttribute('aria-selected', 'true'); row.scrollIntoView({ block: 'nearest' }); }
+  renderPicked();
+  return picked;
+}
+function selectRow(row) { return selectServer(pickedFromRow(row)); }
+
+function currentProfile() {
+  var list = (state && state.profiles) || [];
+  if (!list.length) return null;
+  var id = $('pickProfile').value || (state.selection && state.selection.profileId);
+  return list.filter(function (p) { return p.id === id; })[0] || list[0];
+}
+
+function renderPaths() {
+  var p = state.paths;
+  var rows = [['LARP 根目录', p.larp], ['游戏本体', p.game], ['存档位置', p.saves], ['mods 目录', p.mods]];
+  var html = '';
+  rows.forEach(function (r) {
+    html += '<div style="margin-bottom:6px;"><b>' + esc(r[0]) + '</b><div class="mono" style="font-size:11px; color:var(--text-3); word-break:break-all;">' + esc(r[1] || '—') + '</div></div>';
+  });
+  if (p.problems && p.problems.length) {
+    html += '<div class="problem"><strong>待处理问题：</strong><br>' + p.problems.map(esc).join('<br>') + '</div>';
+  }
+  $('paths').innerHTML = html;
+}
+
+function openForm(profile) {
+  var isEdit = !!profile;
+  $('formTitle').textContent = isEdit ? '编辑角色：' + profile.name : '新增角色';
+  $('f_id').value = isEdit ? profile.id : '';
+  $('f_name').value = isEdit ? profile.name : '';
+  $('f_nick').value = isEdit ? profile.nickname : '';
+  $('f_host').value = isEdit && profile.server ? profile.server.host : ((picked && picked.host) || '127.0.0.1');
+  $('f_port').value = isEdit && profile.server ? profile.server.port : ((picked && picked.port) || 24888);
+  $('f_pass').value = isEdit && profile.server ? (profile.server.password || '') : ((picked && picked.password) || '');
+  $('f_hz').value = isEdit ? profile.hz : 20;
+  var sync = (isEdit && profile.sync) || { anim: true, vehicle: true, weapon: true };
+  $('f_anim').checked = sync.anim !== false;
+  $('f_veh').checked = sync.vehicle !== false;
+  $('f_wpn').checked = sync.weapon !== false;
+  $('formPanel').className = 'modal-overlay open';
+  $('f_name').focus();
+}
+
+function closeForm() {
+  $('formPanel').className = 'modal-overlay';
+}
+
+function collectForm() {
+  var name = $('f_name').value.trim();
+  if (!name) { toast('角色名称不能为空', true); $('f_name').focus(); return null; }
+  var nickname = $('f_nick').value.trim() || name;
+  return {
+    id: $('f_id').value || undefined,
+    name: name,
+    nickname: nickname,
+    server: {
+      host: $('f_host').value.trim() || '127.0.0.1',
+      port: parseInt($('f_port').value, 10) || 24888,
+      password: $('f_pass').value,
+    },
+    hz: parseInt($('f_hz').value, 10) || 20,
+    sync: {
+      anim: $('f_anim').checked,
+      vehicle: $('f_veh').checked,
+      weapon: $('f_wpn').checked,
+    },
+  };
+}
+
+function refresh() {
+  return api('/api/state').then(function (s) {
+    state = s;
+    renderHeader();
+    renderSummary();
+    renderProfiles();
+    renderProfilePicker();
+    renderPaths();
+    if (!lobbyReady) {
+      lobbyReady = true;
+      loadServers();
+    }
+  }).catch(function (e) {
+    toast('连接启动器核心失败：' + e.message, true);
+  });
+}
+
+function loadServers() {
+  $('btnProbe').disabled = true;
+  return api('/api/servers?limit=60').then(function (r) {
+    renderServers(r.servers);
+    if (!picked && state && state.selection && state.selection.server) {
+      selectServer(state.selection.server);
+    } else if (picked) {
+      selectServer(picked);
+    }
+  }).catch(function (e) {
+    toast('探测失败：' + e.message, true);
+  }).finally(function () {
+    $('btnProbe').disabled = false;
+  });
+}
+
+$('tabBtnServers').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn active';
+  $('tabBtnProfiles').className = 'nav-btn';
+  $('tabBtnPaths').className = 'nav-btn';
+  $('viewServers').style.display = 'flex';
+  $('viewProfiles').style.display = 'none';
+  $('viewPaths').style.display = 'none';
+});
+$('tabBtnProfiles').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn';
+  $('tabBtnProfiles').className = 'nav-btn active';
+  $('tabBtnPaths').className = 'nav-btn';
+  $('viewServers').style.display = 'none';
+  $('viewProfiles').style.display = 'block';
+  $('viewPaths').style.display = 'none';
+});
+$('tabBtnPaths').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn';
+  $('tabBtnProfiles').className = 'nav-btn';
+  $('tabBtnPaths').className = 'nav-btn active';
+  $('viewServers').style.display = 'none';
+  $('viewProfiles').style.display = 'none';
+  $('viewPaths').style.display = 'block';
+});
+
+$('profiles').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  var act = btn.getAttribute('data-act');
+  var id = btn.getAttribute('data-id');
+  var profile = (state.profiles || []).filter(function (p) { return p.id === id; })[0];
+  if (!profile && act !== 'edit') return;
+
+  var done = function (msg, bad) {
+    btn.disabled = false;
+    toast(msg, bad);
+    refresh();
+  };
+
+  btn.disabled = true;
+  if (act === 'launchX' || act === 'launchS') {
+    api('/api/launch', { method: 'POST', body: { id: id, mode: act === 'launchX' ? 'X' : 'S' } })
+      .then(function (r) { done('已启动（PID ' + r.running.pid + '）· ' + profile.name); })
+      .catch(function (e) { done('启动失败：' + e.message, true); });
+    return;
+  }
+  if (act === 'apply') {
+    api('/api/profiles/' + encodeURIComponent(id) + '/apply', { method: 'POST' })
+      .then(function () { done('已套用配置到游戏目录'); })
+      .catch(function (e) { done('套用失败：' + e.message, true); });
+    return;
+  }
+  if (act === 'backup') {
+    api('/api/profiles/' + encodeURIComponent(id) + '/backup', { method: 'POST' })
+      .then(function (r) { done('已备份当前存档：' + r.backup.files + ' 文件 / ' + fmtBytes(r.backup.bytes)); })
+      .catch(function (e) { done('备份失败：' + e.message, true); });
+    return;
+  }
+  if (act === 'restore') {
+    if (!confirm('要用“' + profile.name + '”的存档覆盖当前存档吗？\n（会先自动快照备份当前存档）')) { btn.disabled = false; return; }
+    api('/api/profiles/' + encodeURIComponent(id) + '/restore', { method: 'POST' })
+      .then(function (r) { done('已还原存档：' + r.restored.files + ' 文件 / ' + fmtBytes(r.restored.bytes)); })
+      .catch(function (e) { done('还原失败：' + e.message, true); });
+    return;
+  }
+  if (act === 'edit') {
+    btn.disabled = false;
+    openForm(profile);
+    return;
+  }
+  if (act === 'delete') {
+    if (!confirm('确定删除角色“' + profile.name + '”吗？\n（该角色的本地备份也会被删除）')) { btn.disabled = false; return; }
+    api('/api/profiles/' + encodeURIComponent(id) + '/delete', { method: 'POST' })
+      .then(function () { done('已删除角色'); })
+      .catch(function (e) { done('删除失败：' + e.message, true); });
+  }
+});
+
+$('btnNew').addEventListener('click', function () { openForm(null); });
+$('btnCancel').addEventListener('click', closeForm);
+$('btnCancel2').addEventListener('click', closeForm);
+$('btnSave').addEventListener('click', function () {
+  var body = collectForm();
+  if (!body) return;
+  $('btnSave').disabled = true;
+  api('/api/profiles', { method: 'POST', body: body })
+    .then(function () {
+      toast('角色配置已保存');
+      closeForm();
+      refresh();
+    })
+    .catch(function (e) { toast('保存失败：' + e.message, true); })
+    .finally(function () { $('btnSave').disabled = false; });
+});
+
+$('btnProbe').addEventListener('click', loadServers);
+$('btnScan').addEventListener('click', scan);
+$('btnPlay').addEventListener('click', function () { play(false); });
+$('pickProfile').addEventListener('change', function () {
+  renderPicked();
+  var prof = currentProfile();
+  if (prof) api('/api/select-profile', { method: 'POST', body: { profileId: prof.id } }).catch(function () {});
+});
+
+$('fSearch').addEventListener('input', function () { searchQ = $('fSearch').value; renderServers(serverSnapshot); });
+$('fSearch').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape') { $('fSearch').value = ''; searchQ = ''; renderServers(serverSnapshot); }
+});
+
+$('servers').addEventListener('click', function (ev) {
+  var row = ev.target.closest('.server');
+  if (!row) return;
+  selectRow(row);
+  $('btnPlay').focus();
+});
+
+document.addEventListener('click', function (ev) {
+  var chip = ev.target.closest('button[data-route-idx]');
+  if (!chip || !picked) return;
+  var a = (picked.group || [])[parseInt(chip.getAttribute('data-route-idx'), 10)];
+  if (!a || keyOf(a) === keyOf(picked)) return;
+  selectServer({ host: a.host, port: a.port, name: picked.name, source: picked.source, __group: picked.group }, 'keep');
+  toast('改用 ' + displayAddr(a) + '（同一台服务器）');
+});
+
+$('servers').addEventListener('keydown', function (ev) {
+  var rows = Array.prototype.slice.call($('servers').querySelectorAll('.server'));
+  if (!rows.length) return;
+  var i = rows.findIndex(function (r) { return r.getAttribute('aria-selected') === 'true'; });
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    var next = ev.key === 'ArrowDown' ? Math.min(rows.length - 1, i + 1) : Math.max(0, i - 1);
+    if (i < 0) next = 0;
+    selectRow(rows[next]);
+  } else if (ev.key === 'Enter' || ev.key === ' ') {
+    ev.preventDefault();
+    if (i >= 0) selectRow(rows[i]);
+    play(false);
+  }
+});
+
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+    ev.preventDefault();
+    $('fSearch').focus();
+    $('fSearch').select();
+  }
+});
+
+function commitAddress(strict) {
+  var raw = $('fAddr').value.trim();
+  if (!raw) return Promise.resolve(false);
+  if (strict && raw.indexOf(':') < 0 && raw.charAt(0) !== '[') return Promise.resolve(false);
+  var prof = currentProfile();
+  return api('/api/select', { method: 'POST', body: { address: raw, source: 'manual', profileId: prof ? prof.id : undefined } })
+    .then(function (r) {
+      selectServer({ host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source }, 'keep');
+      loadServers();
+      return true;
+    })
+    .catch(function (e) { toast('该地址不可用：' + e.message, true); return false; });
+}
+$('fAddr').addEventListener('change', function () { commitAddress(true); });
+$('fAddr').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); play(false); } });
+$('fPw').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') play(false); });
+
+function loadLogs() {
+  $('btnLogs').disabled = true;
+  var wrap = $('logsMsgWrap');
+  if (wrap) wrap.style.display = 'flex';
+  var feed = $('chatFeed');
+  if (feed) feed.scrollTop = feed.scrollHeight;
+  api('/api/logs?lines=120').then(function (r) {
+    $('logs').textContent = r.text || '（暂无日志 —— 尚未启动过游戏）';
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }).catch(function (e) { $('logs').textContent = '读取失败：' + e.message; })
+    .finally(function () { $('btnLogs').disabled = false; });
+}
+$('btnLogs').addEventListener('click', loadLogs);
+if ($('btnStop')) {
+  $('btnStop').addEventListener('click', function () {
+    api('/api/stop', { method: 'POST' }).then(function () {
+      toast('已停止游戏进程');
+      refresh();
+    }).catch(function (e) { toast('停止失败：' + e.message, true); });
+  });
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

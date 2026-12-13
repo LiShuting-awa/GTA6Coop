@@ -45,7 +45,7 @@ function Add-U64 ($l, [uint64]$v){ foreach ($b in [BitConverter]::GetBytes($v)) 
 function New-Packet([byte]$type, [scriptblock]$body) {
     $l = New-List
     Add-U32 $l ([uint32]0x50433647)   # magic "G6CP"
-    Add-U8  $l ([byte]1)              # version
+    Add-U8  $l ([byte]2)              # version（G6CP v2）
     Add-U8  $l $type
     Add-U16 $l ([uint16]0)
     if ($body) { & $body $l }
@@ -74,21 +74,37 @@ $hello = New-Packet 0x01 {
     Add-U8  $l ([byte]1)     # wantSync
 }
 
-$udp = New-Object System.Net.Sockets.UdpClient
+# ---- 位址解析（支援 IPv4 / IPv6 / 主機名）----
+$hostOnly = $Server.Trim()
+if ($hostOnly.StartsWith('[') -and $hostOnly.EndsWith(']')) { $hostOnly = $hostOnly.Substring(1, $hostOnly.Length - 2) }
+$resolveTimer = [Diagnostics.Stopwatch]::StartNew()
+try {
+    if ($hostOnly.Contains(':')) {
+        $ip = [System.Net.IPAddress]::Parse($hostOnly)
+    } else {
+        $ip = $null
+        $all = @([System.Net.Dns]::GetHostAddresses($hostOnly))
+        $ip = @($all | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork }) | Select-Object -First 1
+        if (-not $ip) { $ip = @($all | Select-Object -First 1) }
+        if (-not $ip) { throw "解析不到任何位址" }
+    }
+    $udp = New-Object System.Net.Sockets.UdpClient($ip.AddressFamily)
+} catch {
+    Bad ("無法解析或連線到 {0}：{1}" -f $Server, $_.Exception.Message)
+    Info "檢查：IP 有沒有打錯？伺服器有沒有開？"
+    exit 2
+}
 try {
     $udp.Client.ReceiveTimeout = $TimeoutMs
     $udp.Client.SendTimeout = $TimeoutMs
-
-    $resolveTimer = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $udp.Connect($Server, $Port)
+        $udp.Connect($ip, $Port)
     } catch {
-        Bad "無法解析或連線到 $Server：$($_.Exception.Message)"
-        Info "檢查：IP 有沒有打錯？伺服器有沒有開？"
+        Bad "無法連線到 $($ip):$Port：$($_.Exception.Message)"
         exit 2
     }
     $resolveTimer.Stop()
-    Good ("位址解析 + socket 建立：{0} ms" -f $resolveTimer.ElapsedMilliseconds)
+    Good ("位址解析 + socket 建立：{0} ms（{1}）" -f $resolveTimer.ElapsedMilliseconds, $ip.AddressFamily)
 
     $answer = $null
     $rtt = 0
@@ -128,7 +144,7 @@ try {
     if ($magic -ne 0x50433647) { Bad "回應不是 G6CP 協定（magic 不符）"; exit 1 }
     $ver = $answer[4]
     $type = $answer[5]
-    if ($ver -ne 1) { Bad "協定版本不符：伺服器 v$ver，客戶端 v1"; exit 3 }
+    if ($ver -ne 2) { Bad "協定版本不符：伺服器 v$ver，客戶端 v2"; exit 3 }
 
     switch ($type) {
         0x02 {

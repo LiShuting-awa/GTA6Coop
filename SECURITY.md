@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 1.0.x | ✅ |
+| 1.1.x | ✅ |
+| 1.0.x | ⚠️ security fixes only — 協定已是 v2，1.0.x 客戶端連不上 1.1 伺服器 |
 | < 1.0 | ❌ |
 
 ## Reporting a vulnerability

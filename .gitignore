@@ -46,3 +46,17 @@ desktop.ini
 # ---- Node ----------------------------------------------------------------
 node_modules/
 npm-debug.log*
+
+# AI 工具暫存（不進版控）
+.claude/
+.gemini/
+.cursor/
+.workbuddy-ai/
+
+# 皮膚草稿與前後快照。定稿的樣式住在面板本身（server/public/index.html），
+# 倉庫裡不該留第二份會漂移的副本。
+design/
+
+# 原生啟動器建置需要的 WebView2 SDK（Microsoft 允許隨應用程式散布）
+!launcher/native/lib/
+!launcher/native/lib/*.dll

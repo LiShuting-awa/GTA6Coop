@@ -277,48 +277,76 @@ class RelayServer {
     if (this.socket) return Promise.reject(new Error('伺服器已經啟動'));
     return new Promise((resolve, reject) => {
       let settled = false;
-      const sock = dgram.createSocket('udp4');
-      this.socket = sock;
-      sock.on('error', (err) => {
-        this._recordError(err);
-        if (!settled) {
+      const opts = this.options;
+      const bindRaw = String(opts.bind || '');
+      // 預設 dual-stack：同一顆 socket 同時收 IPv4 與 IPv6；IPv6 不可用時自動退回 udp4。
+      const wantV6 = bindRaw.includes(':') || bindRaw === '0.0.0.0' || bindRaw === '';
+      let sock = null;
+
+      const openSocket = (v6) => {
+        try {
+          return v6 ? dgram.createSocket({ type: 'udp6', ipv6Only: false }) : dgram.createSocket('udp4');
+        } catch {
+          return dgram.createSocket('udp4');
+        }
+      };
+      const addressFor = (v6) => {
+        if (!v6) return (!bindRaw || bindRaw.includes(':')) ? '0.0.0.0' : bindRaw;
+        return (!bindRaw || bindRaw === '0.0.0.0') ? '::' : bindRaw;
+      };
+
+      const doBind = (v6) => {
+        sock = openSocket(v6);
+        this.socket = sock;
+        this._dualStack = v6;
+        sock.on('message', (msg, rinfo) => {
+          try {
+            this._handlePacket(msg, rinfo);
+          } catch (err) {
+            // 契約 §5 健壯性：任何封包處理例外都不能讓伺服器倒下。
+            this._recordError(err);
+          }
+        });
+        // 執行期錯誤：只記錄，不重啟
+        sock.on('error', (err) => {
+          if (settled) this._recordError(err);
+        });
+        // 綁定失敗：IPv6 不可用時退回 IPv4 再試一次
+        sock.once('error', (err) => {
+          if (settled) return;
+          if (v6 && err && err.code !== 'EADDRINUSE') {
+            try { sock.close(); } catch { /* ignore */ }
+            this._log('[!]', `IPv6 綁定失敗（${err.code || err.message}），改用 IPv4`);
+            doBind(false);
+            return;
+          }
+          this._recordError(err);
           settled = true;
           this.socket = null;
-          try {
-            sock.close();
-          } catch {
-            /* 已關閉 */
-          }
+          try { sock.close(); } catch { /* ignore */ }
           reject(err);
-        }
-      });
-      sock.on('message', (msg, rinfo) => {
-        try {
-          this._handlePacket(msg, rinfo);
-        } catch (err) {
-          // 契約 §5 健壯性：任何封包處理例外都不能讓伺服器倒下。
-          this._recordError(err);
-        }
-      });
-      sock.bind({ port: this.options.port, address: this.options.bind }, () => {
-        if (settled) return;
-        settled = true;
-        this.listening = true;
-        this.startedAt = this._nowMs();
-        this._startTimers();
-        const addr = sock.address();
-        this._log(
-          '[i]',
-          `GTA6Coop 中繼伺服器 v${P.VERSION} 已啟動 udp ${addr.address}:${addr.port} ` +
-            `maxPlayers=${this.options.maxPlayers} hz=${this.options.hz} ` +
-            `password=${this.options.password ? 'on' : 'off'} timeout=${this.options.timeoutMs}ms`
-        );
-        resolve({ address: addr.address, port: addr.port, family: addr.family });
-      });
+        });
+        sock.bind({ port: opts.port, address: addressFor(v6) }, () => {
+          if (settled) return;
+          settled = true;
+          this.listening = true;
+          this.startedAt = this._nowMs();
+          this._startTimers();
+          const addr = sock.address();
+          this._log(
+            '[i]',
+            `GTA6Coop 中繼伺服器 v${P.VERSION} 已啟動 udp ${addr.address}:${addr.port} ` +
+              `family=${addr.family}${this._dualStack ? ' (dual-stack)' : ''} ` +
+              `maxPlayers=${this.options.maxPlayers} hz=${this.options.hz} ` +
+              `password=${this.options.password ? 'on' : 'off'} timeout=${this.options.timeoutMs}ms`
+          );
+          resolve({ address: addr.address, port: addr.port, family: addr.family });
+        });
+      };
+
+      doBind(wantV6);
     });
   }
-
-  /** 關閉 socket、清除所有計時器與玩家狀態。 */
   stop() {
     for (const timer of this.timers) clearInterval(timer);
     this.timers = [];
@@ -391,6 +419,7 @@ class RelayServer {
       }, this.options.statsEveryMs)
     );
   }
+
 
   /* ---------- 封包入口 ---------- */
 
@@ -482,6 +511,7 @@ class RelayServer {
     const peer = {
       key,
       address: rinfo.address,
+      displayAddress: String(rinfo.address).replace(/^::ffff:/, ''),
       port: rinfo.port,
       playerId,
       name: nickname,

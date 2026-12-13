@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>GTA6Coop 遊戲內 UI 預覽</title>
+<style>
+  html,body{margin:0;background:#05070a;color:#e8edf2;font-family:"Microsoft JhengHei","Segoe UI",sans-serif}
+  .wrap{padding:16px;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+  h2{font-size:14px;font-weight:600;color:#9aa7b4;margin:0 0 6px;letter-spacing:.5px}
+  canvas{display:block;border:1px solid #222831;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h2>選單（F7）— 1600×900</h2>
+    <canvas id="menu" width="1600" height="900"></canvas>
+  </div>
+  <div>
+    <h2>HUD（F5）— 左上角，實際大小</h2>
+    <canvas id="hud" width="1600" height="300"></canvas>
+  </div>
+</div>
+<script>
+/* 這支預覽刻意跟 menu.h / coop.cpp 用同一組常數與座標，
+   換算方式：X = 比例 × 寬、Y = 比例 × 高、字級 = 比例 × 高。 */
+
+const C = {
+  dim:      'rgba(5,7,11,0.85)',
+  panel:    'rgba(10,13,18,0.96)',
+  panel2:   'rgba(15,19,26,0.96)',
+  accent:   '#e0b45c',
+  text:     '#e8edf2',
+  dimText:  '#9aa7b4',
+  faint:    '#66707b',
+  good:     '#7fd8a0',
+  warn:     '#e8c06a',
+  bad:      '#e4736a',
+  sel:      'rgba(26,33,41,1)',
+  line:     '#2a313a',
+  hair:     'rgba(255,255,255,0.07)',
+};
+
+function drawMenu(cv) {
+  const g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const X = v => v * W, Y = v => v * H, S = v => v * H;
+
+  // 背景：模擬遊戲畫面（暗色漸層 + 一點雜訊感）
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1a2230'); bg.addColorStop(1, '#0b0f16');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  g.fillStyle = C.dim; g.fillRect(0, 0, W, H);
+
+  const x0 = 0.215, y0 = 0.105, w = 0.57, h = 0.79, pad = 0.022;
+  const right = x0 + w - pad;
+  g.fillStyle = C.panel; g.fillRect(X(x0), Y(y0), X(w), Y(h));
+
+  // 表頭
+  g.fillStyle = C.panel2; g.fillRect(X(x0), Y(y0), X(w), Y(0.040));
+  g.fillStyle = C.line;   g.fillRect(X(x0), Y(y0 + 0.040), X(w), 1.6);
+  txt(g, '伺服器', X(x0 + pad), Y(y0 + 0.010), S(0.0215), C.text, 'left');
+  txt(g, '已連線', X(right), Y(y0 + 0.0135), S(0.0150), C.good, 'right');
+
+  // 連線列
+  let y = y0 + 0.050;
+  txt(g, '10.0.0.42:24888', X(x0 + pad), Y(y), S(0.0140), C.dimText, 'left');
+  txt(g, '21 ms · 3 人', X(right), Y(y), S(0.0140), C.dimText, 'right');
+
+  // 探測狀態
+  y += 0.021;
+  txt(g, '6 台 · 已探測 6', X(x0 + pad), Y(y), S(0.0130), C.faint, 'left');
+  txt(g, '12 秒前', X(right), Y(y), S(0.0130), C.faint, 'right');
+
+  // 欄位表頭
+  const colName = x0 + 0.030, colAddr = x0 + 0.255, colState = right - 0.002;
+  const listTop = y0 + 0.108;
+  y = listTop - 0.016;
+  txt(g, '名稱', X(colName), Y(y), S(0.0115), C.faint, 'left');
+  txt(g, '位址', X(colAddr), Y(y), S(0.0115), C.faint, 'left');
+  txt(g, '狀態', X(colState), Y(y), S(0.0115), C.faint, 'right');
+  g.fillStyle = C.line; g.fillRect(X(x0 + pad), Y(listTop - 0.006), X(w - pad * 2), 1.2);
+
+  const rows = [
+    { name: '阿明的伺服器', addr: '10.0.0.42:24888', state: '3/16 · 21 ms', color: C.good,  conn: true,  sel: false },
+    { name: '朋友的伺服器', addr: '1.2.3.4:24888',   state: '5/8 · 88 ms',  color: C.dimText, conn: false, sel: true  },
+    { name: '朋友的朋友',   addr: '5.6.7.8:24901',   state: '2/8 · 142 ms', color: C.warn,   conn: false, sel: false },
+    { name: '測試機',       addr: '127.0.0.1:24888', state: '1/16 · 1 ms',  color: C.dimText, conn: false, sel: false },
+    { name: '關掉的伺服器', addr: '9.9.9.9:24888',   state: '沒有回應',     color: C.bad,    conn: false, sel: false },
+    { name: '很久沒開的',   addr: 'example.com:24888', state: '沒有回應',   color: C.bad,    conn: false, sel: false },
+  ];
+  const rowH = 0.038, visible = 12;
+  rows.forEach((r, i) => {
+    const ry = listTop + i * rowH;
+    if (r.sel) {
+      g.fillStyle = C.sel; g.fillRect(X(x0 + 0.014), Y(ry - 0.002), X(w - 0.028), Y(rowH - 0.003));
+      g.fillStyle = C.accent; g.fillRect(X(x0 + 0.014), Y(ry - 0.002), Math.max(2, X(0.0018)), Y(rowH - 0.003));
+    }
+    if (i < rows.length - 1) {
+      g.fillStyle = C.hair;
+      g.fillRect(X(x0 + pad), Y(ry + rowH - 0.0065), X(w - pad * 2), 1);
+    }
+    const ty = ry + 0.008;
+    if (r.conn) {
+      g.fillStyle = C.good;
+      g.fillRect(X(colName - 0.012), Y(ty + 0.0052), Math.max(3, X(0.0045)), Math.max(3, Y(0.0045)));
+    }
+    txt(g, r.name, X(colName), Y(ty), S(0.0165), r.conn ? C.text : (r.sel ? C.text : C.dimText), 'left');
+    txt(g, r.addr, X(colAddr), Y(ty + 0.001), S(0.0130), C.faint, 'left');
+    txt(g, r.state, X(colState), Y(ty + 0.0005), S(0.0145), r.color, 'right');
+  });
+
+  // 捲軸
+  const trackTop = listTop, trackH = rowH * visible - 0.010;
+  g.fillStyle = C.hair; g.fillRect(X(x0 + w - 0.0075), Y(trackTop), 2.5, Y(trackH));
+  g.fillStyle = C.dimText; g.fillRect(X(x0 + w - 0.0075), Y(trackTop), 2.5, Y(trackH));
+
+  // 選取補充 + 底部提示
+  txt(g, '已運行 12 分 3 秒', X(x0 + pad), Y(y0 + h - 0.062), S(0.0125), C.dimText, 'left');
+  const hintY = y0 + h - 0.030;
+  g.fillStyle = C.line; g.fillRect(X(x0 + pad), Y(hintY - 0.009), X(w - pad * 2), 1.2);
+  txt(g, '↑↓ 選擇　Enter 連線　R 重探　Esc 關閉', X(x0 + pad), Y(hintY), S(0.0130), C.dimText, 'left');
+  txt(g, 'A 位址　H 說明', X(right), Y(hintY), S(0.0130), C.faint, 'right');
+}
+
+function drawHud(cv) {
+  const g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const X = v => v * W, Y = v => v * 300 * 0; // 注意：HUD 用 900 的比例，見下
+  const scaleH = 900;
+  const S = v => v * scaleH, Yh = v => v * scaleH;
+
+  const bg = g.createLinearGradient(0, 0, W, cv.height);
+  bg.addColorStop(0, '#243040'); bg.addColorStop(1, '#141a22');
+  g.fillStyle = bg; g.fillRect(0, 0, W, cv.height);
+
+  const s = 1.0, x = 0.014, y = 0.020, lh = 0.0205 * s, fs = 0.0158 * s, fsMeta = 0.0132 * s;
+  const panelW = 0.262 * s, padX = 0.008;
+  const rows = [
+    { n: '阿明',  d: '12 m',  veh: true,  dead: false, ped: true },
+    { n: '阿華',  d: '31 m',  veh: false, dead: false, ped: true },
+    { n: 'Duke',  d: '204 m', veh: false, dead: true,  ped: true },
+    { n: 'Lena',  d: '88 m',  veh: false, dead: false, ped: false },
+  ];
+  const lines = 2 + rows.length;
+  const panelH = lh * lines + 0.018 * s;
+  const px = x - 0.008 * s, py = y - 0.010 * s;
+
+  g.fillStyle = C.panel; g.fillRect(X(px), Yh(py), X(panelW), S(panelH));
+  g.fillStyle = C.accent; g.fillRect(X(px), Yh(py), Math.max(2, X(0.0015)), S(panelH));
+
+  const right = x + panelW - padX;
+  let yy = y;
+  txt(g, '已連線', X(x), Yh(yy), S(fs), C.good, 'left');
+  txt(g, '21 ms', X(right), Yh(yy), S(fsMeta), C.dimText, 'right');
+  yy += lh;
+  txt(g, '阿明的伺服器', X(x), Yh(yy), S(fsMeta), C.dimText, 'left');
+  txt(g, '5 人', X(right), Yh(yy), S(fsMeta), C.dimText, 'right');
+  yy += lh;
+  g.fillStyle = C.hair; g.fillRect(X(x), Yh(yy - 0.004), X(panelW - padX * 2), 1);
+
+  const colFlag = x + 0.132 * s;
+  let ry = yy + 0.002;
+  rows.forEach(r => {
+    txt(g, r.n, X(x), Yh(ry), S(fs * 0.94), r.ped ? C.text : C.warn, 'left');
+    if (r.dead) txt(g, '亡', X(colFlag), Yh(ry), S(fsMeta), C.bad, 'left');
+    else if (r.veh) txt(g, '車', X(colFlag), Yh(ry), S(fsMeta), C.dimText, 'left');
+    txt(g, r.d, X(right), Yh(ry), S(fsMeta), C.dimText, 'right');
+    g.fillStyle = C.hair; g.fillRect(X(x), Yh(ry + lh - 0.006), X(panelW - padX * 2), 1);
+    ry += lh;
+  });
+}
+
+function txt(g, s, x, y, size, color, align) {
+  g.font = `500 ${Math.max(8, size)}px "Microsoft JhengHei","Segoe UI",sans-serif`;
+  g.fillStyle = color;
+  g.textAlign = align || 'left';
+  g.textBaseline = 'top';
+  g.fillText(s, x, y);
+}
+
+drawMenu(document.getElementById('menu'));
+drawHud(document.getElementById('hud'));
+</script>
+</body>
+</html>

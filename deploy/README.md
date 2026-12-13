@@ -16,7 +16,7 @@
 
 - 雲主機只做一件事：**把每個人的位置轉發給其他人**。它不跑遊戲、不存任何遊戲資料。
 - 所以規格需求極低（見下表），貴的不是 CPU 而是「離你近的機房」。
-- 協議是 **UDP**，所以雲廠商防火牆要放行 **UDP**（不是 TCP，這是最常見的踩雷點）。
+- 協定是 **UDP**，所以雲廠商防火牆要放行 **UDP**（不是 TCP，這是最常見的踩雷點）。
 
 ### 資源需求實測估算
 
@@ -99,7 +99,7 @@ sudo bash deploy/install-linux.sh --password 換成你的密碼
 
 ```bash
 sudo systemctl status gta6coop          # 應該是 active (running)
-sudo journalctl -u gta6coop -n 20      # 應該看到「中繼伺服器 v1 已啟動 udp 0.0.0.0:24888」
+sudo journalctl -u gta6coop -n 20      # 應該看到「中繼伺服器 v2 已啟動 udp 0.0.0.0:24888」
 sudo ss -ulnp | grep 24888             # 確認 UDP 有在聽
 ```
 
@@ -197,7 +197,7 @@ password = 你的密碼
 
 ---
 
-## 6. 安全性：v1 沒有加密，請務必做這件事
+## 6. 安全性：沒有加密，請務必做這件事
 
 本專案的 UDP 是**明文**，`--password` 只是防手滑（`fnv1a32` 不是防禦）。有人抓包就能看到位置、偽造來源。
 
@@ -248,7 +248,7 @@ A：注意大小寫與前後空白；若伺服器端 `EXTRA_ARGS=--password xxx`
 A：能連、但別人的位置會明顯延遲與跳動（插件會插值平滑）。把 `GTA6Coop.ini` 的 `interp_ms` 調高（例如 200–250）會比較順，但更「慢半拍」。
 
 **Q：可以幾個人？**
-A：v1 建議 **≤ 17 人**（快照單包 1200 bytes 上限）。8 人以内體驗最穩。
+A：建議 **≤ 17 人**（快照單包 1200 bytes 上限）。8 人以內體驗最穩。
 
 **Q：伺服器要一直開著嗎？**
 A：不用。沒人連線時它幾乎不耗資源（每 10 秒印一行統計）。想省錢可以開機時段才啟動。
@@ -261,7 +261,7 @@ A：這台機器只轉發幾十 bytes 的座標封包，不儲存也不散佈任
 A：PowerShell 的 `Receive-Job` 顯示問題，不影響伺服器。Linux 上用 `journalctl` 看是正常 UTF-8。
 
 **Q：可以同時架很多個房間嗎？**
-A：v1 一個行程 = 一個房間（一個連接埠）。要開多房就複製多個 systemd 服務、各給不同 `PORT`。
+A：一個行程 = 一個房間（一個連接埠）。要開多房就複製多個 systemd 服務、各給不同 `PORT`。
 
 ---
 
@@ -317,3 +317,13 @@ DASHBOARD_TOKEN=一串很長的隨機英數字
 
 面板每 500 ms 組一次 JSON（玩家數 × 幾十 bytes），8 人時 CPU 佔用增加 < 1%，可忽略。
 面板的任何錯誤都不會影響 UDP 中繼。
+
+
+---
+
+## 免雲主機：用自己的 Windows 電腦 + Radmin VPN
+
+`deploy\windows-remote\` 有一包「遠端 Windows 部署包」：解壓 → 以管理員執行 `install-relay.ps1 -OpenFirewall -CreateTask -Start`，
+朋友加入同一個 Radmin VPN 網路後連 `26.x.x.x:24888` 即可，不需要開路由器埠。
+
+打包：`pwsh -File .\deploy\windows-remote\pack-remote.ps1` → `dist\GTA6CoopRelay-win.zip`

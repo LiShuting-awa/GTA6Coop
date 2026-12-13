@@ -1,10 +1,11 @@
-# GTA6Coop UDP 中繼伺服器（v1 / G6CP）
+# GTA6Coop UDP 中繼伺服器（G6CP v2）
 
 這是 `GTA6Coop` 的專用中繼伺服器：接收玩家客戶端送來的 `HELLO` / `STATE` / `PING` / `CHAT` / `BYE`，
 發配 `playerId`，並把其他玩家的狀態以 `SNAPSHOT` 廣播出去。位置純粹是「發布—訂閱」，
 伺服器**不做**權威模擬、物理同步、回滾或持久化。
 
-- 只用 Node 內建模組（`dgram` / `crypto` / `fs` 等），**不需要 `npm install`，沒有 `package.json` 相依**。
+- 只用 Node 內建模組（`dgram` / `crypto` / `fs` 等）。`package.json` 只有腳本與中繼資料，
+  **沒有任何 dependencies，不需要 `npm install`**。
 - 唯一契約：`GTA6Coop/docs/PROTOCOL.md`（契約檔不屬於本伺服器，請勿修改）。
 - 逐位元實作：little-endian、packed、f32、u8 長度前綴、單包 <= 1200 bytes。
 
@@ -18,9 +19,13 @@
 server/
 ├─ index.js          伺服器主體（UDP 收發、狀態機、限流、快照、日誌、CLI）
 ├─ lib/
-│  └─ protocol.js    G6CP v1 位元組層編解碼、常數、fnv1a32、文字清洗
+│  ├─ protocol.js    G6CP v2 位元組層編解碼、常數、fnv1a32、文字清洗
+│  └─ dashboard.js   唯讀 HTTP + SSE 面板（見 §9）
+├─ public/
+│  └─ index.html     面板前端，單一檔案、無 CDN
 ├─ test/
-│  └─ selftest.js    自測：協定測試向量 + 多客戶端整合測試（不依賴遊戲）
+│  └─ selftest.js    自測 27 項：協定測試向量 + 多客戶端整合測試（不依賴遊戲）
+├─ package.json      腳本與中繼資料（無 dependencies）
 └─ README.md         本文件
 ```
 
@@ -83,7 +88,7 @@ node server/test/selftest.js
 ```
 
 - 在 Node 內啟動真正的 UDP 伺服器（只綁 `127.0.0.1` 的臨時埠）＋多個模擬客戶端。
-- 涵蓋：PROTOCOL.md §6 測試向量（`fnv1a32("hello")=0x4F9F2CAB`、`HELLO` 29 bytes、`STATE` 34 bytes）、
+- 涵蓋：PROTOCOL.md §6 測試向量（`fnv1a32("hello")=0x4F9F2CAB`、`HELLO` 29 bytes、`STATE` 46 bytes）、
   編解碼往返、長度安全檢查、UTF-8 截斷、3 人握手、狀態轉發、不含自己、離線超時、密碼/版本/滿線拒絕、
   `BYE`、聊天廣播、壞包容錯、每來源限流、日誌格式、>18 人的快照輪替、`--help`。
 - 全綠時 exit code 0，失敗時 exit code 1 並印出堆疊。
@@ -97,7 +102,7 @@ node server/test/selftest.js
 `[=]` 每 10 秒統計、`[i]` 啟動/停止。範例：
 
 ```text
-17:49:21.123 [i] GTA6Coop 中繼伺服器 v1 已啟動 udp 0.0.0.0:24888 maxPlayers=16 hz=20 password=off timeout=6000ms
+17:49:21.123 [i] GTA6Coop 中繼伺服器 v2 已啟動 udp 0.0.0.0:24888 maxPlayers=16 hz=20 password=off timeout=6000ms
 17:49:25.456 [+] 加入 playerId=1 name="小明" addr=192.168.1.10:51234 players=1/16
 17:49:31.789 [!] 拒絕 addr=192.168.1.22:50111 reason=1(伺服器滿) players=16/16
 17:49:40.001 [-] 離開 playerId=1 name="小明" addr=192.168.1.10:51234 reason=timeout players=0/16
@@ -130,47 +135,38 @@ node server/test/selftest.js
 
 ## 7. 已知限制與安全警語
 
-> **v1 沒有加密、沒有授權、沒有伺服器權威驗證。** 密碼只是 `fnv1a32`（防手滑、不是防禦）。
+> **本伺服器沒有加密、沒有授權、沒有伺服器權威驗證。** 密碼只是 `fnv1a32`（防手滑、不是防禦）。
 > **公開使用請走 WireGuard / VPN 或只開給朋友**，不要直接把 UDP 24888 暴露在網際網路上。
 
-- **v1 實測建議 <= 17 人**：`SNAPSHOT` 每包 `count <= 17` 且 `<= 1200 bytes`。超過時伺服器以輪替方式
+- **建議 <= 17 人**：`SNAPSHOT` 每包 `count <= 17` 且 `<= 1200 bytes`。超過時伺服器以輪替方式
   轉發，單一快照不會包含所有其他玩家，客戶端可能出現「某玩家偶爾消失又出現」的視覺抖動。
 - **UDP 會丟包**：`SNAPSHOT`/`PONG` 掉了就掉了，客戶端插值會補；`STATE` 舊包會被丟棄。
 - **無加密**：封包可被竊聽/竄改/偽造來源位址；請走 VPN。
 - **不做持久化**：不寫玩家資料到磁碟，重啟即清空。
 - **不做伺服器權威模擬**：位置/旗標由客戶端提供，惡意客戶端可以亂送（僅有基本合理性檢查）。
-- **載具 model key**：`STATE` 沒有載具 model key 欄位（契約 §2.4），伺服器無法得知，
-  `SNAPSHOT.vehicleModelKey` 一律送 `0`。要支援需在協定加欄位（升 `version`）。
+- **載具與武器只是轉發**：v2 的 `STATE` 帶 `vehicleModelKey`(u64) 與 `weaponHash`(u32)，伺服器原樣轉發，
+  不了解其語意（步行送 `0`、徒手送 `0`），也不驗證 hash 是否合法。
 - **超過 255 人**：`WELCOME.maxPlayers/playerCount` 是 `u8`，`--max-players` 上限 255。
 
 ---
 
-## 8. 與 PROTOCOL.md 的解讀歧義（實作取捨）
+## 8. 契約沒寫死處的實作取捨
 
-契約檔本身不可修改；以下是實作時發現的歧義／矛盾與目前取捨，供客戶端團隊對齊：
+v1 時期本節曾列過六處「契約與實作不符」（PEER 記錄大小、舊 `seq` 是否覆蓋、`heading` 超界處理、
+`vehicleModelKey`、版本不符時 `REJECT` 的標頭版本、17 筆 × 24 bytes 名稱的 1200 衝突）。
+這些已在 **v2 修訂 `docs/PROTOCOL.md` 時統一**：契約現在逐字描述實作行為。
+改協定時記得**三處一起改**（契約檔、`lib/protocol.js`、C++ 解碼器），並補測試向量。
 
-1. **PEER 記錄大小**：§2.5 文字寫「每筆 42 + nameLen bytes」，但同節欄位表逐欄相加為
-   `playerId(4)+lastSeq(4)+x/y/z/heading/speed(20)+flags(1)+health(1)+nameLen(1)+name+modelKey(8)+vehicleModelKey(8)`
-   = **47 + nameLen**。§3 的「13 + 17 × (47+12) = 1016 <= 1200」也支持 47。
-   實作以**欄位表**為準（否則無法容納兩把 u64 model key），「42」應為筆誤。
-2. **STATE 舊 seq**：§3 寫「不比 `lastSeq` 大就覆蓋但不更新 `lastSeq`（避免亂序舊包覆蓋新位置）」，
-   「覆蓋」與括號目的互相矛盾。實作取**括號所述目的**：`seq <= lastSeq` 就丟棄（不更新位置、不更新 `lastSeq`），
-   以 `(seq - lastSeq) | 0` 兼容 u32 回繞。
-3. **heading**：§5 寫「heading 正規化到 [0,360)，否則丟棄該包」。實作對 heading 做
-   `((h % 360) + 360) % 360` 後轉發（-90→270、450→90）；只有座標超界或任何數值非有限（NaN/Inf）才丟整包。
-4. **vehicleModelKey**：`STATE` 沒有載具 model key 欄位，HELLO 的 `modelKey` 是玩家模型；
-   載具 key 無從得知，`SNAPSHOT.vehicleModelKey` 一律 `0`。
-5. **暱稱長度**：§2.1 寫 `nameLen` 1..24，§0 又寫「u8 最大 255，暱稱伺服器端截到 24 bytes」。
-   實作接受 1..255 的 `nameLen`，清洗後截到 24 bytes（不切斷 UTF-8）；清洗後為空 → `REJECT(4)`。
-6. **版本不符的 REJECT**：§1 只說「回 `REJECT(2)`」，未定義該包標頭 `version` 填什麼。
-   實作一律用伺服器版本 `v1` 編碼；任何 magic 正確但 `version != 1` 的封包都回 `REJECT(2)`（超過限流則不回）。
-7. **17 筆與 1200 bytes 衝突**：17 筆 × (47+24) + 13 = 1220 > 1200。實作以 1200 為硬上限，
-   動態減少該輪筆數（仍 <= 17），再用輪替讓所有人最終都被轉發（selftest 以 19 人驗證）。
-8. **CHAT 廣播對象**：契約未明。實作只送給**其他**玩家（送出者客戶端自行顯示自己的訊息）。
-9. **未 HELLO 來源的 PING**：狀態機只定義 ACTIVE 行為，實作不回 `PONG`（避免成為反射放大工具）。
-10. **重送 HELLO 帶不同暱稱/modelKey**：冪等語意下回同一個 `playerId`，保留第一次的暱稱與 model key。
-11. **尚未送 STATE 的玩家**：HELLO 成功即列入 `SNAPSHOT`（位置 0、`lastSeq=0`）。
-12. **`--timeout-ms`**：契約固定 6 秒；此參數僅為測試方便，正式營運請用預設 6000。
+以下幾條是契約仍未明定、由實作自行決定的，客戶端要對齊時看這裡：
+
+1. **暱稱長度**：`nameLen` 欄位是 `u8`，伺服器接受 1..255 送進來，清洗後截到 24 bytes（不切斷 UTF-8
+   多位元組字元）；清洗後為空 → `REJECT(4)`。客戶端應自己先限制在 24 bytes 內。
+2. **CHAT 廣播對象**：只送給**其他**玩家，送出者收不到自己的訊息（客戶端自行在 UI 顯示自己打的字）。
+3. **未 HELLO 來源的 PING**：不回 `PONG`。狀態機只定義 ACTIVE 的行為，且避免本伺服器被拿去當反射放大器。
+4. **重送 HELLO 帶不同暱稱/modelKey**：冪等語意下回同一個 `playerId`，並保留第一次的暱稱與 model key。
+5. **尚未送 STATE 的玩家**：HELLO 成功即列入 `SNAPSHOT`，位置為 `0`、`lastSeq=0`。
+   客戶端會看到一個「在原點」的替身，直到對方送出第一個 `STATE`。
+6. **`--timeout-ms`**：契約固定 6 秒；此參數僅為測試方便，正式使用請用預設 6000。
 
 ---
 

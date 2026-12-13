@@ -38,7 +38,7 @@ pwsh -ExecutionPolicy Bypass -File ./plugin/build/build.ps1 -Toolchain "C:\msys6
 # relay server self-test (27 checks)
 cd server; npm test
 
-# client-decoder vs real-server, bit-exact (16 checks)
+# client-decoder vs real-server, bit-exact (18 checks)
 node server/index.js --bind 127.0.0.1 --port 24899 --quiet &
 node tools/verify-wire.js --port 24899
 
@@ -57,7 +57,13 @@ test, MinGW build + PE x64 verification, PowerShell/shell syntax, and Markdown l
 - Anything that can throw must be wrapped at the entry points (`scriptMain`, `OnKey`, `DllMain`).
 - Protocol changes: update `docs/PROTOCOL.md` **and** `server/lib/protocol.js` **and** the C++ decoder
   in the same PR. Add or extend a test vector.
+- When you cite `docs/PROTOCOL.md` from another doc, reference the **section number** (§2.4, §5), never
+  a line number — lines drift on every edit and `docs/NATIVE_MAP.md` carried a dozen dead line citations
+  that way.
+- Test counts are quoted in the READMEs, `CHANGELOG.md`, `CONTRIBUTING.md` and the CI step names.
+  If you add or remove a check in `server/test/selftest.js` or `tools/verify-wire.js`, update all of them.
 - Keep user-facing strings in Traditional Chinese in `README.md`/docs and English in `README.en.md`.
+  Use 協定 (not 協議) for the wire protocol, and 插件 for the client plugin.
 
 ## Pull requests
 

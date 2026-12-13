@@ -30,16 +30,20 @@ jobs:
       - name: Syntax check (JS)
         run: |
           set -e
-          for f in server/index.js server/lib/*.js server/test/*.js tools/*.js; do
+          for f in server/index.js server/lib/*.js server/test/*.js tools/*.js launcher/server.js; do
             echo "node --check $f"
             node --check "$f"
           done
+
+      - name: Launcher self-test (26 checks)
+        working-directory: launcher
+        run: node test/launcher-test.js
 
       - name: Server self-test (27 checks)
         working-directory: server
         run: node test/selftest.js
 
-      - name: Protocol wire test (16 checks)
+      - name: Protocol wire test (18 checks)
         run: |
           set -e
           node server/index.js --bind 127.0.0.1 --port 24899 --max-players 8 --quiet &
