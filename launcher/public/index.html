@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#18181b">
 <title>GTA6Coop 启动器</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg-base: #18181b;
     --bg-sidebar: #111113;
     --bg-card: #202024;
@@ -307,6 +309,8 @@
     gap: 8px;
   }
   .server .nm {
+    flex: 1;
+    min-width: 0;
     font-size: 13px;
     font-weight: 600;
     color: var(--text-1);
@@ -332,16 +336,26 @@
     color: var(--text-3);
   }
   .server .st {
+    flex-shrink: 0;
+    max-width: 145px;
     font-family: var(--mono);
+    font-size: 11px;
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .server-status {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .server-status::before {
     content: "";
+    flex: 0 0 6px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -462,6 +476,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
     overflow: hidden;
   }
   .picked-target .who {
@@ -469,6 +484,8 @@
     font-weight: 600;
     color: var(--text-1);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .picked-target .where {
     display: flex;
@@ -478,6 +495,8 @@
     color: var(--text-3);
     font-family: var(--mono);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .btn.via {
     padding: 2px 7px;
@@ -994,6 +1013,7 @@
       </div>
       <div class="header-actions">
         <div class="session-tag" id="statSession">OFFLINE</div>
+        <button class="btn-header" id="btnStop" style="display:none; color:var(--bad); border-color:rgba(239,68,68,0.35);">停止游戏</button>
         <button class="btn-header" id="btnLogs">游戏日志</button>
       </div>
     </header>
@@ -1186,6 +1206,7 @@ function renderHeader() {
   var g = $('pillGame');
   if (s.running.game) { g.className = 'pill warn'; g.textContent = '运行中 (PID ' + s.running.pid + ')'; }
   else { g.className = 'pill'; g.textContent = '游戏未运行'; }
+  if ($('btnStop')) $('btnStop').style.display = s.running.game ? 'inline-flex' : 'none';
 
   var pp = $('pillPaths');
   pp.className = 'pill ' + (s.paths.ok ? 'ok' : 'bad');
@@ -1836,19 +1857,30 @@ function commitAddress(strict) {
     .catch(function (e) { toast('该地址不可用：' + e.message, true); return false; });
 }
 $('fAddr').addEventListener('change', function () { commitAddress(true); });
-$('fAddr').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commitAddress(false); play(false); } });
+$('fAddr').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); play(false); } });
 $('fPw').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') play(false); });
 
 function loadLogs() {
   $('btnLogs').disabled = true;
   var wrap = $('logsMsgWrap');
   if (wrap) wrap.style.display = 'flex';
+  var feed = $('chatFeed');
+  if (feed) feed.scrollTop = feed.scrollHeight;
   api('/api/logs?lines=120').then(function (r) {
     $('logs').textContent = r.text || '（暂无日志 —— 尚未启动过游戏）';
+    if (feed) feed.scrollTop = feed.scrollHeight;
   }).catch(function (e) { $('logs').textContent = '读取失败：' + e.message; })
     .finally(function () { $('btnLogs').disabled = false; });
 }
 $('btnLogs').addEventListener('click', loadLogs);
+if ($('btnStop')) {
+  $('btnStop').addEventListener('click', function () {
+    api('/api/stop', { method: 'POST' }).then(function () {
+      toast('已停止游戏进程');
+      refresh();
+    }).catch(function (e) { toast('停止失败：' + e.message, true); });
+  });
+}
 
 // 周期同步
 refresh();

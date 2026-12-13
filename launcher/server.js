@@ -20,6 +20,23 @@ const { spawn } = require('node:child_process');
 const dgram = require('node:dgram');
 const net = require('node:net');
 
+let sea = null;
+try { sea = require('node:sea'); } catch { sea = null; }
+const IS_SEA = Boolean(sea && typeof sea.isSea === 'function' && sea.isSea());
+const seaAssetCache = new Map();
+
+function getSeaAssetText(name) {
+  if (!IS_SEA) return null;
+  if (seaAssetCache.has(name)) return seaAssetCache.get(name);
+  try {
+    const text = sea.getAsset(name, 'utf8');
+    seaAssetCache.set(name, text);
+    return text;
+  } catch {
+    return null;
+  }
+}
+
 const LAUNCHER_VERSION = '1.2.0';
 const PROTOCOL_VERSION = 2;
 const DEFAULT_PORT = 24888;          // 與 server/index.js 的預設 --port、plugin ini 的 port 一致
@@ -690,7 +707,7 @@ function writePluginConfig(paths, profile, server) {
 
   const iniPath = path.join(mods, 'GTA6Coop.ini');
   let ini = readText(iniPath);
-  if (!ini) ini = readText(path.join(__dirname, '..', 'plugin', 'GTA6Coop.ini.example')) || '';
+  if (!ini) ini = readText(path.join(__dirname, '..', 'plugin', 'GTA6Coop.ini.example')) || getSeaAssetText('GTA6Coop.ini.example') || '';
 
   // 一律寫成 `key = value`：原本 capture 的 prefix 只有到冒號（'host ='），
   // 直接接上值會變成 'host =127.0.0.1'，看著像檔壞了。
@@ -979,6 +996,17 @@ async function handle(req, res) {
   const method = req.method;
 
   if (method === 'GET' && (p === '/' || p === '/index.html')) {
+    const embeddedHtml = getSeaAssetText('index.html');
+    if (embeddedHtml !== null) {
+      const buf = Buffer.from(embeddedHtml, 'utf8');
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'content-length': buf.length,
+      });
+      res.end(buf);
+      return;
+    }
     serveStatic(res, path.join(__dirname, 'public', 'index.html'));
     return;
   }
@@ -1304,13 +1332,69 @@ async function handle(req, res) {
 
 /* ---------------------------------------------------------------- 啟動 */
 
+function findAppBrowser() {
+  const candidates = [
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  ];
+  for (const p of candidates) {
+    try { if (fs.existsSync(p)) return p; } catch { /* ignore */ }
+  }
+  return null;
+}
+
+function createLogger(toFile) {
+  const logFile = path.join(DATA_DIR, 'launcher.log');
+  if (toFile) {
+    try {
+      ensureDirs();
+      const st = fs.existsSync(logFile) ? fs.statSync(logFile) : null;
+      if (st && st.size > 1024 * 1024) fs.truncateSync(logFile, 0);
+    } catch { /* ignore */ }
+  }
+  return (msg) => {
+    if (!IS_SEA) console.log(msg);
+    if (toFile) {
+      try { fs.appendFileSync(logFile, `[${new Date().toISOString()}] ${msg}\r\n`, 'utf8'); } catch { /* ignore */ }
+    }
+  };
+}
+
+function cleanStaleWindowProfiles() {
+  try {
+    for (const e of fs.readdirSync(DATA_DIR, { withFileTypes: true })) {
+      if (!e.isDirectory() || !e.name.startsWith('window-profile')) continue;
+      try { fs.rmSync(path.join(DATA_DIR, e.name), { recursive: true, force: true }); } catch { /* in use by another instance */ }
+    }
+  } catch { /* ignore */ }
+}
+
+function showFatalDialog(message) {
+  try {
+    const safe = String(message || '').replace(/'/g, "''");
+    const child = spawn('powershell.exe', [
+      '-NoProfile', '-WindowStyle', 'Hidden', '-Command',
+      `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show('${safe}', 'GTA6Coop 启动器', 'OK', 'Error') | Out-Null`,
+    ], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.unref();
+  } catch { /* ignore */ }
+}
+
 function main() {
   const args = process.argv.slice(2);
-  let port = 8765;
+  let explicitPort = null;
   const portIdx = args.indexOf('--port');
-  if (portIdx >= 0 && args[portIdx + 1]) port = parseInt(args[portIdx + 1], 10) || 8765;
+  if (portIdx >= 0 && args[portIdx + 1]) {
+    const parsed = parseInt(args[portIdx + 1], 10);
+    if (parsed > 0 && parsed <= 65535) explicitPort = parsed;
+  }
+  const wantNoWindow = args.includes('--no-window') || args.includes('--headless');
+  const wantWindow = !wantNoWindow && (IS_SEA || args.includes('--window'));
 
   ensureDirs();
+  const log = createLogger(IS_SEA || wantWindow);
   const paths = detectPaths();
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {
@@ -1318,24 +1402,98 @@ function main() {
     });
   });
 
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`[i] GTA6Coop Launcher ${LAUNCHER_VERSION} → http://127.0.0.1:${port}/`);
-    console.log(`[i] 数据目录：${DATA_DIR}`);
-    if (paths.larp) console.log(`[i] LARP：${paths.larp}`);
-    if (paths.game) console.log(`[i] 游戏：${paths.game}`);
-    if (paths.saves) console.log(`[i] 存档：${paths.saves}`);
-    for (const problem of paths.problems) console.log(`[!] ${problem}`);
-    console.log('[i] 按 Ctrl+C 退出');
-  });
-
-  const shutdown = () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+  let windowProc = null;
+  let profileDir = null;
+  let shuttingDown = false;
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    if (windowProc && !windowProc.killed) {
+      try { windowProc.kill(); } catch { /* ignore */ }
+    }
+    if (profileDir) {
+      try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1500).unref();
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+
+  const onListening = () => {
+    const addr = server.address();
+    const actualPort = typeof addr === 'object' && addr ? addr.port : (explicitPort || 8765);
+    const url = `http://127.0.0.1:${actualPort}/`;
+    log(`[i] GTA6Coop Launcher ${LAUNCHER_VERSION} (${IS_SEA ? 'exe' : 'node'}) → ${url}`);
+    log(`[i] 数据目录：${DATA_DIR}`);
+    if (paths.larp) log(`[i] LARP：${paths.larp}`);
+    if (paths.game) log(`[i] 游戏：${paths.game}`);
+    if (paths.saves) log(`[i] 存档：${paths.saves}`);
+    for (const problem of paths.problems) log(`[!] ${problem}`);
+
+    if (!wantWindow) {
+      log('[i] 按 Ctrl+C 退出');
+      return;
+    }
+
+    const browser = findAppBrowser();
+    if (!browser) {
+      log('[!] 找不到 Edge/Chrome，使用系统默认浏览器开启');
+      try {
+        const cmd = spawn('cmd.exe', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true });
+        cmd.unref();
+      } catch (err) {
+        log('[X] 开启浏览器失败：' + err.message);
+      }
+      return;
+    }
+
+    cleanStaleWindowProfiles();
+    profileDir = path.join(DATA_DIR, `window-profile-${process.pid}`);
+    try { fs.mkdirSync(profileDir, { recursive: true }); } catch { /* ignore */ }
+
+    windowProc = spawn(browser, [
+      `--app=${url}`,
+      `--user-data-dir=${profileDir}`,
+      '--window-size=1280,820',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--disable-extensions',
+    ], { stdio: 'ignore', windowsHide: false });
+
+    windowProc.on('error', (err) => {
+      log('[X] 启动视窗失败：' + err.message);
+      if (IS_SEA) showFatalDialog('启动器视窗开启失败：' + err.message);
+      shutdown();
+    });
+    windowProc.on('exit', () => {
+      log('[i] 视窗已关闭，停止启动器');
+      windowProc = null;
+      shutdown();
+    });
+  };
+
+  let fallbackTried = false;
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE' && !explicitPort && !fallbackTried) {
+      fallbackTried = true;
+      log('[!] 端口 8765 已被占用，改用随机空闲端口');
+      server.listen(0, '127.0.0.1', onListening);
+      return;
+    }
+    const msg = `启动器无法监听本地端口：${err.message}`;
+    log('[X] ' + msg);
+    if (IS_SEA && wantWindow) showFatalDialog(msg);
+    process.exit(1);
+  });
+
+  server.listen(explicitPort || 8765, '127.0.0.1', onListening);
 }
 
 if (require.main === module) main();
 
 module.exports = {
+  main,
   detectPaths, findCurrentSave, probeServer, sanitizeProfile, LAUNCHER_VERSION,
   // 伺服器搜尋／啟動流程（launcher/test/launcher-test.js 直接打這些）
   DEFAULT_PORT, parseAddress, safeListName, safeListValue, sanitizeServerEntry,

@@ -4,14 +4,16 @@
 （介面上的文字是簡體，這份文件沿用專案其餘文件的繁體。）
 
 ```
-雙擊  啟動啟動器.bat
+雙擊  dist\GTA6CoopLauncher.exe    # 獨立單檔執行檔（免安裝 Node.js、無命令列黑框）
 ```
 
-或手動：
+或從原始碼建置／執行：
 
 ```powershell
-node launcher\server.js            # 只開服務，自己用瀏覽器開 http://127.0.0.1:8765/
-pwsh -File launcher\window.ps1     # 開成獨立視窗（Edge/Chrome app 模式），關窗即關
+pwsh -ExecutionPolicy Bypass -File launcher\build-exe.ps1   # 重新打包 dist\GTA6CoopLauncher.exe（需 Node 20+）
+雙擊 launcher\啟動啟動器.bat                                   # 用系統 Node 開啟獨立視窗
+node launcher\server.js                                       # 只開服務，自己用瀏覽器開 http://127.0.0.1:8765/
+pwsh -File launcher\window.ps1                                # 開成獨立視窗（Edge/Chrome app 模式），關窗即關
 pwsh -File launcher\window.ps1 -Stop
 ```
 

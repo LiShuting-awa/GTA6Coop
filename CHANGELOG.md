@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+### 新增 — 單檔 .exe 啟動器（Windows，免安裝 Node.js）
+
+- `launcher\build-exe.ps1`：把啟動器打包成 `dist\GTA6CoopLauncher.exe`（約 89 MB，
+  x86-64、**GUI 子系統**所以不會閃黑框）
+- 用 **Node SEA**（Single Executable Application）：`index.html` 與
+  `GTA6Coop.ini.example` 以內嵌資產載入，執行期解到 `%LOCALAPPDATA%\GTA6Coop\`
+- **自寫 PE 資源注入**（Win32 `BeginUpdateResource/UpdateResource`）寫入 `NODE_SEA_BLOB`
+  並改寫 PE 標頭為 GUI 子系統 —— **不需要 postject 或任何 npm 工具**
+- 產生並嵌入多尺寸（16/32/48/256）六角圖示
+- 自動開 Edge/Chrome app 視窗（`--app`、隔離的 window-profile）、關窗即結束、
+  埠被佔用時自動換埠、`--no-window` / `--headless` 供測試
+
+### 驗證
+
+- `node --check launcher/server.js`、`build-exe.ps1` AST 檢查、`launcher-test` 26/26
+- 獨立環境（隔離 `LOCALAPPDATA`）實跑 exe：`/healthz` 200、`/api/state` v1.2.0、
+  內嵌 UI 60.3 KB、log 寫入 `%LOCALAPPDATA%\GTA6Coop\launcher\launcher.log`
+- PE 標頭：machine `0x8664`、subsystem `2`（GUI）
+
 ### 新增 — 啟動器變成伺服器大廳（`launcher/`）
 
 原本的右側是一張只讀的「伺服器狀態」表。現在它是入口：搜一台 → 點它 → 按玩，三步完事。
