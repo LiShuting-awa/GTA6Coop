@@ -5,535 +5,1126 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GTA6Coop 启动器</title>
 <style>
-  /* =========================================================================
-     0. 設計變數（日落玻璃 — 與 server/public/index.html 同一套令牌）
-        規則：漸層只准出現兩處（天空背景、商標六角）；面板只有一個厚度層
-        （玻璃面 / 實色格 / 嵌槽），不堆三層半透明；一個光源（頂緣暖亮線）
-        ＋一個方向一致的柔影。
-        色票 WCAG 驗算：27 組承載文字的組合全過（0 失敗），文字四階最低
-        4.70:1、語意色最低 4.99:1；玻璃層以天空最亮處複合後取最差計算。
-        啟動器是滾動頁：天空用 fixed，玻璃在捲動時讓天空留在原位。
-     ========================================================================= */
   :root {
-    /* 面 */
-    --night: #0b0710;                          /* 天空底下的頁底 */
-    --glass: rgba(27, 18, 37, 0.72);           /* 面板：smoked quartz */
-    --glass-head: rgba(38, 25, 48, 0.62);      /* 面板頭 */
-    --cell: #1b1224;                           /* 統計格、角色卡（實色） */
-    --cell-hi: #221732;                        /* 格 hover */
-    --slot: #150e1c;                           /* 嵌槽：輸入框、日誌、位址列 */
-
-    /* 光與線：與天空同一光源（左下地平線） */
-    --edge: rgba(255, 206, 176, 0.13);
-    --edge-soft: rgba(255, 206, 176, 0.07);
-    --toplight: rgba(255, 196, 150, 0.20);
-    --scribe: rgba(255, 214, 190, 0.09);
-    --sh-1: 0 18px 42px -18px rgba(4, 2, 8, 0.85);
-
-    /* 文字四階 */
-    --t-0: #f6edf9;
-    --t-1: #d9cbe2;
-    --t-2: #ab97b8;
-    --t-3: #9780a6;                            /* 下限，再暗過不了 4.5 */
-
-    /* 語意色：一個顏色只講一件事。
-       accent＝通了/在線（探測可達、會話 ONLINE、環境 READY）
-       warn  ＝要你看但不是錯（探測慢、待處理項、還沒設定的數字）
-       bad   ＝明確失敗（缺路徑、缺外掛、伺服器沒回應） */
-    --accent: #ffa64d;                         /* 餘燼 */
-    --ok: #3fd69f;                             /* 薄荷 */
-    --warn: #ffd166;                           /* 琥珀 */
-    --bad: #ff4d6d;                            /* 玫紅 */
-    /* renderServers() 的內聯 style 寫死 var(--good)/--warn/--bad，
-       --good 是舊名別名，刪掉會讓伺服器狀態欄全部失色。 */
-    --good: var(--ok);
-
-    --ok-line: rgba(63, 214, 159, 0.34);   --ok-tint: rgba(63, 214, 159, 0.10);
-    --warn-line: rgba(255, 209, 102, 0.34); --warn-tint: rgba(255, 209, 102, 0.10);
-    --bad-line: rgba(255, 77, 109, 0.40);  --bad-tint: rgba(255, 77, 109, 0.11);
-    --accent-line: rgba(255, 166, 77, 0.38);
-    --accent-tint: rgba(255, 166, 77, 0.12);
-
-    /* 字級：中文下限 13px（fs-2）；fs-1 只給純數字與拉丁 */
-    --fs-1: 11px;
-    --fs-2: 13px;
-    --fs-3: 16px;
-    --fs-4: 20px;
-    --fs-5: 28px;
-
-    /* 圓角：厚玻璃才有的 14px；格與控件 5px；只有即時狀態膠囊是全圓 */
-    --r-1: 5px;
-    --r-2: 14px;
-
-    --dur: 150ms;
-    --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-
-    /* 字型：與 server 面板同一套（DIN 系設備體 + 等寬數字） */
-    --display: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate",
-               "Segoe UI Variable Display Semib", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
-    --mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
-    --sans: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    --bg-base: #18181b;
+    --bg-sidebar: #111113;
+    --bg-card: #202024;
+    --bg-card-hover: #27272c;
+    --bg-card-active: rgba(218, 119, 86, 0.12);
+    --bg-input: #1b1b1f;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.15);
+    --border-focus: #da7756;
+    --text-1: #f4f4f5;
+    --text-2: #d4d4d8;
+    --text-3: #a1a1aa;
+    --text-4: #71717a;
+    --accent: #da7756;
+    --accent-hover: #e28464;
+    --accent-subtle: rgba(218, 119, 86, 0.14);
+    --accent-glow: rgba(218, 119, 86, 0.25);
+    --good: #22c55e;
+    --good-bg: rgba(34, 197, 94, 0.12);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.12);
+    --bad: #ef4444;
+    --bad-bg: rgba(239, 68, 68, 0.12);
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --r-full: 9999px;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
   }
 
-  * { box-sizing: border-box; }
-  html, body { min-height: 100%; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg-base); color: var(--text-1); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
 
-  body {
-    min-height: 100vh;
-    color: var(--t-1);
-    background: var(--night);
-    font: var(--fs-2)/1.55 var(--sans);
-    overflow-x: hidden;
-    -webkit-font-smoothing: antialiased;
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  .mono { font-family: var(--mono); }
+
+  /* 主应用容器：左侧侧边栏 + 右侧主对话区 */
+  .app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
   }
 
-  /* 天空：紫暮在上、餘燼從左下升起、玫紅在右下、海平線一道暖線。
-     fixed —— 頁面捲動時天空不動，玻璃在牠前面滑過。 */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(rgba(6, 4, 10, 0.30), rgba(6, 4, 10, 0.62)) 0 68% / 100% 32% no-repeat,
-      linear-gradient(to bottom, transparent 67.75%, rgba(255, 170, 120, 0.13) 68%, transparent 68.3%) 0 0 / 100% 100% no-repeat,
-      radial-gradient(1200px 700px at 8% 112%, rgba(255, 132, 64, 0.24), transparent 62%),
-      radial-gradient(900px 520px at 88% 108%, rgba(255, 64, 128, 0.17), transparent 64%),
-      radial-gradient(1000px 600px at 96% -8%, rgba(126, 86, 224, 0.22), transparent 60%),
-      linear-gradient(178deg, #170e26 0%, #0f0918 38%, #0b0710 66%, #150a16 100%);
-    animation: skySettle 900ms var(--ease) 1 both;
-  }
-  /* 暗角：把視線收回中間。z-index 0 —— 內容（.app 為 1）在牠前面。 */
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background: radial-gradient(125% 95% at 50% 42%, transparent 52%, rgba(4, 2, 8, 0.55));
-  }
-  @keyframes skySettle {
-    from { opacity: 0.55; transform: scale(1.04); }
-    to   { opacity: 1;    transform: none; }
+  /* ================= 侧边栏 ================= */
+  .sidebar {
+    width: 330px;
+    flex: 0 0 330px;
+    height: 100%;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
   }
 
-  ::selection { background: var(--accent); color: var(--night); }
-
-  button, input { font: inherit; }
-  button { -webkit-tap-highlight-color: transparent; }
-  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1); }
-
-  .app { width: min(1540px, calc(100% - 36px)); margin: 0 auto; padding: 18px 0 30px; position: relative; z-index: 1; }
-
-  /* =========================================================================
-     1. 頂部（玻璃長條 + 商標六角）
-     ========================================================================= */
-  .topbar {
-    min-height: 72px;
+  .sidebar-header {
+    padding: 16px 16px 12px;
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 14px 18px;
-    border: 1px solid var(--edge-soft);
-    border-radius: var(--r-2);
-    background:
-      linear-gradient(100deg, rgba(255, 132, 64, 0.10), transparent 46%),
-      var(--glass);
-    box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
-    backdrop-filter: blur(14px) saturate(125%);
-    -webkit-backdrop-filter: blur(14px) saturate(125%);
-    overflow: hidden;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
   }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 238px; }
-  /* 六角：全站唯二的漸層之一（另一個是天空）、唯二的發光之一。
-     外殼是漸層、內芯刻深色六邊形，字才讀得清楚——所以標記裡要多一層內芯元素。 */
-  .brand-mark {
-    position: relative;
-    width: 42px; height: 42px; flex: none;
-    clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
-    background: linear-gradient(150deg, var(--accent), #ff5b8f 78%);
-    filter: drop-shadow(0 0 10px rgba(255, 138, 80, 0.45));
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .brand-mark span {
-    position: absolute;
-    inset: 4px;
-    clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%);
-    background: #140d1e;
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-md);
+    background: var(--accent);
+    color: #1a0d08;
     display: grid;
     place-items: center;
-    font-family: var(--display);
-    font-size: 15px;
     font-weight: 700;
-    font-style: italic;
-    letter-spacing: 0.02em;
-    color: var(--accent);
+    font-size: 14px;
+    letter-spacing: -0.5px;
+    box-shadow: 0 2px 8px var(--accent-glow);
   }
-  .brand-title { margin: 0; font-family: var(--display); font-size: var(--fs-4); letter-spacing: .015em; font-weight: 600; color: var(--t-0); line-height: 1.15; }
-  .brand-title span { font-weight: 400; color: var(--t-2); }
-  .brand-title strong { color: var(--accent); font-weight: 600; }
-  .brand-sub { margin-top: 2px; color: var(--t-3); font-size: var(--fs-1); }
-
-  .topbar-spacer { flex: 1; }
-  .status-pills { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
-  /* pill＝頂欄的即時狀態（全圓、帶圓點）；tag＝角色的屬性（方角、無點）。
-     形狀不同是資訊，不是兩種裝飾。 */
-  .pill, .tag {
-    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-    border: 1px solid var(--edge); color: var(--t-2); background: rgba(255, 255, 255, 0.04);
-  }
-  .pill { padding: 6px 11px; border-radius: 99px; font-size: var(--fs-2); }
-  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-  .pill.ok { color: var(--ok); border-color: var(--ok-line); background: var(--ok-tint); }
-  .pill.bad { color: var(--bad); border-color: var(--bad-line); background: var(--bad-tint); }
-  .pill.warn { color: var(--warn); border-color: var(--warn-line); background: var(--warn-tint); }
-
-  /* =========================================================================
-     2. 英雄區：門面。標題單色，顏色只給「现在上线」——那正是這頁在做的事
-        （accent 在本皮膚只代表「通了/在線」，不是裝飾）。
-     ========================================================================= */
-  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; padding: 24px 6px 20px; }
-  .hero h1 { margin: 0 0 6px; font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; font-weight: 700; color: var(--t-0); letter-spacing: .01em; }
-  .hero h1 span { color: var(--accent); }
-  .hero p { margin: 0; color: var(--t-2); font-size: var(--fs-2); }
-  .hero-meta { display: flex; align-items: center; gap: 9px; color: var(--t-3); font-size: var(--fs-1); text-align: right; }
-  /* live-dot：承載「3 秒輪詢活著」，是這頁唯一會呼吸的東西 */
-  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px rgba(63, 214, 159, 0.55); animation: beat 2.4s var(--ease) infinite; flex: none; }
-  @keyframes beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-
-  /* =========================================================================
-     3. 狀態摘要：一扇玻璃上四格，不是四張卡（與 server 面板同一手法）
-        分隔線畫在格自己的左缘，任何欄數都不露外框線。
-     ========================================================================= */
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    margin-bottom: 14px;
-    border: 1px solid var(--edge-soft);
-    border-radius: var(--r-2);
-    background: var(--glass);
-    box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
-    backdrop-filter: blur(14px) saturate(125%);
-    -webkit-backdrop-filter: blur(14px) saturate(125%);
-    overflow: hidden;
-  }
-  .metric { position: relative; min-height: 92px; padding: 15px 16px; background-color: var(--cell); transition: background-color var(--dur) var(--ease); }
-  .metric:hover { background-color: var(--cell-hi); }
-  .metric + .metric::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--scribe); }
-  .metric-label { color: var(--t-3); font-size: var(--fs-1); letter-spacing: .04em; }
-  .metric-value { margin-top: 6px; font-family: var(--display); font-size: var(--fs-5); line-height: 1; font-weight: 600; color: var(--t-0); font-variant-numeric: tabular-nums; }
-  .metric-value.accent { color: var(--accent); }
-  /* .pink 是舊類別名（JS 寫死在 statProfiles / statEnv 上）。語意改判為 warn：
-     「角色配置 0」是要你去建的邀請、「環境檢查 CHECK」是要你看的提醒，
-     兩者都不是錯誤——錯誤留給 bad（缺路徑、沒回應）。 */
-  .metric-value.pink { color: var(--warn); }
-  .metric-note { margin-top: 7px; color: var(--t-3); font-size: var(--fs-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  /* =========================================================================
-     4. 工作區與面板
-     ========================================================================= */
-  .workspace { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(330px, .78fr); gap: 14px; align-items: stretch; }
-  .col { display: flex; min-width: 0; flex-direction: column; gap: 14px; }
-  .panel {
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--edge-soft);
-    border-radius: var(--r-2);
-    background: var(--glass);
-    box-shadow: var(--sh-1), inset 0 1px 0 var(--toplight);
-    backdrop-filter: blur(14px) saturate(125%);
-    -webkit-backdrop-filter: blur(14px) saturate(125%);
+  .brand-info {
     display: flex;
     flex-direction: column;
   }
-  .panel.grow { flex: 1; }
-  .panel-head { min-height: 57px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--edge-soft); background: var(--glass-head); flex: none; }
-  .panel-title { font-family: var(--display); font-size: var(--fs-3); font-weight: 600; color: var(--t-0); letter-spacing: .01em; }
-  .panel-head .spacer { flex: 1; }
-  .panel-body { padding: 14px 16px; overflow: auto; min-height: 0; }
-  .panel-body::-webkit-scrollbar, .logs::-webkit-scrollbar { width: 9px; height: 9px; }
-  .panel-body::-webkit-scrollbar-track, .logs::-webkit-scrollbar-track { background: transparent; }
-  .panel-body::-webkit-scrollbar-thumb, .logs::-webkit-scrollbar-thumb { background: rgba(255, 214, 190, 0.16); border-radius: var(--r-1); border: 2px solid transparent; background-clip: padding-box; }
-  .profiles-body { min-height: 420px; }
-
-  /* 按鈕：primary 是實心餘燼（不是漸層），其餘描邊 */
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    min-height: 32px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: var(--r-1);
-    color: var(--t-1); background: rgba(255, 255, 255, 0.04); cursor: pointer;
-    font-size: var(--fs-2); transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  .brand-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-1);
+    letter-spacing: 0.2px;
   }
-  .btn:hover { color: var(--t-0); border-color: rgba(255, 206, 176, 0.28); background-color: rgba(255, 255, 255, 0.07); }
-  .btn:active { background-color: rgba(255, 255, 255, 0.02); }
-  .btn:disabled { opacity: .42; cursor: not-allowed; }
-  .btn.primary { color: #1a0f05; border-color: transparent; background-color: var(--accent); font-weight: 600; }
-  .btn.primary:hover { color: #1a0f05; background-color: #ffb466; }
-  .btn.good { color: var(--ok); border-color: var(--ok-line); }
-  .btn.good:hover { color: var(--ok); background-color: var(--ok-tint); }
-  .btn.bad { color: var(--bad); border-color: var(--bad-line); }
-  .btn.bad:hover { color: var(--bad); background-color: var(--bad-tint); }
-
-  /* =========================================================================
-     5. 角色卡（格中之格：實色、暖描邊，不再抽疊漸層）
-     ========================================================================= */
-  .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 11px; }
-  .profile { position: relative; min-width: 0; padding: 15px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); background: var(--cell); transition: border-color 180ms var(--ease); }
-  .profile:hover { border-color: var(--accent-line); }
-  .profile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  /* 名字那一格是可壓縮的，Hz 膠囊不是：min-width 0 讓 h3 的省略號真的生效，
-     否則長角色名會把整張卡撐出面板（窄幕上尤其明顯）。 */
-  .profile-top > div:first-child { min-width: 0; }
-  .profile-top > .tag { flex: none; }
-  .profile-id { color: var(--t-3); font: var(--fs-1) var(--mono); letter-spacing: 1px; }
-  .profile h3 { margin: 5px 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-3); font-weight: 600; color: var(--t-0); }
-  .profile-nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-2); font-size: var(--fs-2); }
-  /* 伺服器列是嵌槽；◈ 用餘燼，跟商標同一個記號系統 */
-  .profile-server { display: flex; align-items: center; gap: 7px; margin-top: 14px; padding: 8px 9px; border-radius: var(--r-1); border: 1px solid var(--edge-soft); color: var(--t-1); background: var(--slot); font: var(--fs-2) var(--mono); overflow: hidden; }
-  .profile-server span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .profile-server::before { content: "◈"; color: var(--accent); flex: none; }
-  .profile-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .tag { padding: 3px 8px; border-radius: var(--r-1); font-size: var(--fs-1); }
-  .tag.on { color: var(--ok); border-color: var(--ok-line); background: var(--ok-tint); }
-  .tag.off { color: var(--t-3); opacity: .72; text-decoration: line-through; }
-  .profile-backup { margin-top: 9px; color: var(--t-3); font-size: var(--fs-2); }
-  .profile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge-soft); }
-  .profile-actions .btn { flex: 1 1 auto; }
-  .empty { grid-column: 1/-1; padding: 55px 16px; color: var(--t-1); text-align: center; border: 1px dashed var(--edge); border-radius: var(--r-1); background: rgba(255, 255, 255, 0.03); }
-  .empty-icon { color: var(--accent); font-size: 28px; margin-bottom: 9px; }
-  .hint { display: block; margin-top: 6px; color: var(--t-3); font-size: var(--fs-2); }
-
-  /* =========================================================================
-     6. 伺服器雷達 / 日誌 / 路徑
-     ========================================================================= */
-  .servers { display: flex; flex-direction: column; gap: 8px; }
-  .server { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 11px; padding: 10px 11px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); background: var(--slot); }
-  .server .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); color: var(--t-0); }
-  .server .endpoint { grid-column: 1; overflow: hidden; color: var(--t-3); text-overflow: ellipsis; white-space: nowrap; font: var(--fs-1) var(--mono); }
-  .server .st { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font: var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; }
-  .server-status { display: inline-flex; align-items: center; gap: 5px; }
-  /* 圓點顏色由 renderServers 的內聯 style 決定（--good/--warn/--bad），
-     currentColor 讓字與點永遠同色，不會一個亮一個暗。 */
-  .server-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-
-  /* --- 大廳：搜一台 → 點它 → 玩 ---------------------------------------------
-     每一列本身就是一個選項（role=option）：滑鼠、Enter、方向鍵都能選。
-     「被選中」沿用 toast 的語言——左緣一道 3px 餘燼，不另發明月。 */
-  .servers { max-height: 336px; overflow: auto; padding-right: 2px; }
-  .server { cursor: pointer; transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
-  .server:hover { border-color: var(--accent-line); background-color: var(--cell-hi); }
-  .server:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
-  .server[aria-selected="true"] { border-color: var(--accent-line); background-color: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
-  .server[aria-selected="true"] .nm::after {
-    content: "已选定"; margin-left: 7px; padding: 1px 6px; border: 1px solid var(--accent-line);
-    border-radius: 99px; color: var(--accent); font-size: var(--fs-1); vertical-align: 1px;
+  .brand-ver {
+    font-size: 11px;
+    color: var(--text-3);
   }
-  .server .via { color: var(--t-3); font: var(--fs-1) var(--mono); }
 
-  .lobby-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  /* 輸入框的記號寫在 data-glyph：⌕ 是「筛」、◈ 是商標那個菱形（也是 profile-server 的同一記號） */
-  .lobby-tools .field, .lobby-foot .field { position: relative; flex: 1 1 200px; min-width: 0; }
-  .lobby-tools .field::before, .lobby-foot .field::before { content: attr(data-glyph); position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--t-3); font-family: var(--mono); pointer-events: none; }
-  .lobby-tools input, .lobby-foot input { width: 100%; padding: 9px 10px 9px 28px; border: 1px solid var(--edge); border-radius: var(--r-1); outline: none; color: var(--t-0); background: var(--slot); font-size: var(--fs-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
-  .lobby-tools input::placeholder, .lobby-foot input::placeholder { color: var(--t-3); opacity: 1; }
-  .lobby-tools input:focus, .lobby-foot input:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
-  .lobby-tools .btn { flex: 0 0 auto; }
-  .lobby-tools .field.ports { flex: 0 0 104px; }
-
-  /* 底部這條槓是大廳唯一被允許大聲的地方：整個啟動器只做一件事 */
-  .lobby-foot { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--edge-soft); }
-  .lobby-foot .field.pw { flex: 0 0 108px; }
-  .lobby-foot .picked { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
-  .lobby-foot .picked .who { overflow: hidden; color: var(--t-0); text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); }
-  /* 路由膠囊要能被點，所以這行准換行、不准裁切（裁掉就等於藏了一條救命的位址） */
-  .lobby-foot .picked .where { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; color: var(--t-3); font: var(--fs-1) var(--mono); }
-  .lobby-foot select { min-width: 0; max-width: 148px; padding: 8px 9px; border: 1px solid var(--edge); border-radius: var(--r-1); outline: none; color: var(--t-0); background: var(--slot); font-size: var(--fs-2); }
-  .lobby-foot select:focus-visible { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
-  /* 路由膠囊：嵌在 .where 那行等寬字裡的小按鈕 */
-  .btn.via { min-height: 0; padding: 1px 7px; margin-left: 2px; border-radius: 99px; color: var(--t-2); font: var(--fs-1) var(--mono); }
-  .btn.via:hover { color: var(--accent); border-color: var(--accent-line); }
-  .btn.play { min-height: 38px; padding: 8px 26px; color: #1a0f05; border-color: transparent; background-color: var(--accent); font: 600 var(--fs-3) var(--display); letter-spacing: .04em; }
-  .btn.play:hover { color: #1a0f05; background-color: #ffb466; }
-
-  .logs { min-height: 280px; max-height: 390px; overflow: auto; padding: 12px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); color: var(--t-1); background: var(--slot); font: 12px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; }
-  .paths { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 9px 10px; font-size: var(--fs-2); }
-  .paths b { color: var(--t-2); font-weight: 600; }
-  .paths span { min-width: 0; overflow-wrap: anywhere; color: var(--t-1); font-size: var(--fs-1); }
-  .paths .problem, .servers .problem { grid-column: 1/-1; padding: 9px 10px; border: 1px solid var(--warn-line); border-radius: var(--r-1); color: var(--warn); background: var(--warn-tint); font-size: var(--fs-2); }
-  .paths .problem strong { color: var(--warn); font-weight: 700; }
-
-  /* =========================================================================
-     7. 表單與 toast
-     ========================================================================= */
-  .form-panel { display: none; }
-  .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; }
-  .form label { display: flex; flex-direction: column; gap: 6px; color: var(--t-2); font-size: var(--fs-2); }
-  .form input[type=text], .form input[type=number], .form input[type=password] { width: 100%; padding: 9px 10px; border: 1px solid var(--edge); border-radius: var(--r-1); outline: none; color: var(--t-0); background: var(--slot); font-size: var(--fs-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
-  .form input::placeholder { color: var(--t-3); opacity: 1; }
-  .form input:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-tint); }
-  .checks { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 9px; padding: 4px 0; }
-  .checks label { flex-direction: row; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--edge-soft); border-radius: var(--r-1); background: var(--cell); color: var(--t-1); }
-  .checks input { accent-color: var(--accent); width: 15px; height: 15px; }
-  .form .full { grid-column: 1/-1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-  .form-note { margin-right: auto; color: var(--t-3); font-size: var(--fs-2); }
-  #toast { position: fixed; right: 22px; bottom: 22px; z-index: 10; max-width: min(420px, calc(100vw - 34px)); padding: 12px 15px; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: var(--r-1); color: var(--t-0); background: rgba(30, 20, 40, 0.94); box-shadow: var(--sh-1); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .2s; font-size: var(--fs-2); }
-  #toast.show { opacity: 1; transform: none; }
-  #toast.bad { border-color: var(--bad-line); border-left-color: var(--bad); background: rgba(48, 14, 30, 0.94); }
-  .loading { color: var(--t-3); padding: 11px 0; font-size: var(--fs-2); }
-
-  /* =========================================================================
-     8. 響應式（斷點沿用原檔：1060 單欄、650 手機）
-     ========================================================================= */
-  @media (max-width: 1060px) {
-    .workspace { grid-template-columns: minmax(0, 1fr); }
-    .topbar { align-items: flex-start; flex-wrap: wrap; }
-    .status-pills { justify-content: flex-start; }
-    .topbar-spacer { display: none; }
-    /* 摘要 2×2：奇數格是每列首格不收左線，第三格起補上緣分隔 */
-    .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .metric:nth-child(odd)::before { display: none; }
-    .metric:nth-child(n+3) { box-shadow: inset 0 1px 0 var(--scribe); }
+  .btn-new-profile {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-1);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    transition: all 0.15s ease;
   }
-  @media (max-width: 650px) {
-    .app { width: min(100% - 22px, 1540px); padding-top: 11px; }
-    .topbar { padding: 12px; }
-    .brand { min-width: 0; }
-    .brand-title { font-size: var(--fs-3); }
-    .hero { align-items: flex-start; flex-direction: column; padding: 20px 3px 16px; }
-    .hero-meta { text-align: left; }
-    .metric { min-height: 82px; padding: 12px; }
-    .metric-value { font-size: var(--fs-4); }
-    .panel-head { padding: 11px 12px; }
-    .panel-body { padding: 12px; }
-    .profiles { grid-template-columns: 1fr; }
-    .form { grid-template-columns: 1fr; }
-    .checks, .form .full { grid-column: auto; }
-    .checks { gap: 6px; }
-    .checks label { flex: 1 1 calc(50% - 6px); }
-    .form .full { flex-wrap: wrap; justify-content: flex-start; }
-    #toast { right: 11px; left: 11px; bottom: 11px; max-width: none; }
+  .btn-new-profile:hover {
+    background: var(--accent-subtle);
+    border-color: var(--accent);
+    color: var(--accent);
   }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-    }
+
+  /* 侧边栏搜索与工具 */
+  .sidebar-tools {
+    padding: 12px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .search-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-input-wrap .search-icon {
+    position: absolute;
+    left: 10px;
+    font-size: 13px;
+    color: var(--text-4);
+    pointer-events: none;
+  }
+  .search-input-wrap input {
+    width: 100%;
+    height: 34px;
+    padding: 0 32px 0 30px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 13px;
+    color: var(--text-1);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .search-input-wrap input:focus {
+    border-color: var(--accent);
+  }
+  .search-input-wrap .kbd-hint {
+    position: absolute;
+    right: 8px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: var(--text-4);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    pointer-events: none;
+  }
+
+  .scan-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .port-wrap {
+    flex: 0 0 84px;
+    display: flex;
+    align-items: center;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 0 6px;
+    height: 28px;
+  }
+  .port-wrap span { font-size: 11px; color: var(--text-4); margin-right: 3px; }
+  .port-wrap input {
+    width: 100%;
+    background: none;
+    border: none;
+    outline: none;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text-2);
+  }
+  .btn-scan-lan {
+    flex: 1;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-2);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    transition: all 0.15s;
+  }
+  .btn-scan-lan:hover {
+    color: var(--text-1);
+    border-color: var(--border-hover);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .btn-probe-icon {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-3);
+    font-size: 14px;
+  }
+  .btn-probe-icon:hover { color: var(--text-1); border-color: var(--border-hover); }
+
+  .scan-status-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-4);
+    padding: 0 2px;
+  }
+
+  /* 侧边栏分段切换 */
+  .sidebar-nav {
+    display: flex;
+    padding: 8px 12px;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-3);
+    border-radius: var(--r-sm);
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { color: var(--text-1); background: rgba(255, 255, 255, 0.04); }
+  .nav-btn.active {
+    color: var(--text-1);
+    background: rgba(255, 255, 255, 0.08);
+    font-weight: 600;
+  }
+
+  /* 列表展示容器 */
+  .sidebar-list-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sidebar-list-container::-webkit-scrollbar { width: 6px; }
+  .sidebar-list-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 3px; }
+
+  /* 伺服器列项（类似聊天对话列表项） */
+  .servers {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    outline: none;
+  }
+  .server {
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    background: transparent;
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .server:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+  .server[aria-selected="true"] {
+    background: var(--bg-card-active);
+    border-color: rgba(218, 119, 86, 0.35);
+  }
+  .server-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .server .nm {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .server .via {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--accent);
+    margin-left: 4px;
+  }
+  .server-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .server .endpoint {
+    font-family: var(--mono);
+    color: var(--text-3);
+  }
+  .server .st {
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+  .server-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .server-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* 角色库面板 */
+  .profiles {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .profile {
+    padding: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .profile-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .profile-id { font-size: 10px; color: var(--text-4); font-family: var(--mono); }
+  .profile h3 { font-size: 14px; font-weight: 600; color: var(--text-1); }
+  .profile-nick { font-size: 12px; color: var(--text-3); }
+  .profile-server {
+    padding: 5px 8px;
+    background: var(--bg-input);
+    border-radius: var(--r-sm);
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-2);
+  }
+  .profile-meta { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag {
+    padding: 2px 6px;
+    font-size: 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    color: var(--text-3);
+  }
+  .tag.on { color: var(--good); border-color: rgba(34, 197, 94, 0.3); background: var(--good-bg); }
+  .tag.off { text-decoration: line-through; opacity: 0.6; }
+  .profile-backup { font-size: 11px; color: var(--text-4); }
+  .profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .profile-actions .btn {
+    padding: 3px 7px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-2);
+  }
+  .profile-actions .btn:hover { background: rgba(255,255,255,0.06); color: var(--text-1); }
+  .profile-actions .btn.good { color: var(--good); border-color: rgba(34,197,94,0.3); }
+  .profile-actions .btn.bad { color: var(--bad); border-color: rgba(239,68,68,0.3); }
+
+  /* 侧边栏底部状态栏 */
+  .sidebar-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .footer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pill {
+    padding: 2px 7px;
+    border-radius: var(--r-full);
+    font-size: 10px;
+    border: 1px solid var(--border);
+    color: var(--text-3);
+    background: rgba(255, 255, 255, 0.03);
+    white-space: nowrap;
+  }
+  .pill.ok { color: var(--good); border-color: rgba(34, 197, 94, 0.3); background: var(--good-bg); }
+  .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.3); background: var(--warn-bg); }
+  .pill.bad { color: var(--bad); border-color: rgba(239, 68, 68, 0.3); background: var(--bad-bg); }
+
+  /* ================= 主区域（聊天界面风格） ================= */
+  .chat-main {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-base);
+  }
+
+  /* 顶栏 */
+  .chat-header {
+    height: 56px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(24, 24, 27, 0.85);
+    backdrop-filter: blur(12px);
+    z-index: 10;
+  }
+  .picked-target {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow: hidden;
+  }
+  .picked-target .who {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+  }
+  .picked-target .where {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+  .btn.via {
+    padding: 2px 7px;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-subtle);
+    border: 1px solid rgba(218, 119, 86, 0.3);
+    border-radius: var(--r-full);
+    transition: all 0.15s;
+  }
+  .btn.via:hover {
+    background: var(--accent);
+    color: #1a0d08;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .session-tag {
+    padding: 3px 9px;
+    border-radius: var(--r-full);
+    font-size: 11px;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+    color: var(--text-4);
+  }
+  .session-tag.accent {
+    color: var(--good);
+    border-color: rgba(34, 197, 94, 0.35);
+    background: var(--good-bg);
+  }
+  .btn-header {
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--text-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    transition: all 0.15s;
+  }
+  .btn-header:hover { color: var(--text-1); border-color: var(--border-hover); background: rgba(255, 255, 255, 0.04); }
+
+  /* 消息流 / 卡片信息区 */
+  .chat-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .chat-feed::-webkit-scrollbar { width: 7px; }
+  .chat-feed::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
+
+  /* 对话式卡片组件 */
+  .chat-msg {
+    display: flex;
+    gap: 14px;
+    max-width: 860px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .msg-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: var(--r-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .msg-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg-author {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .msg-time { font-size: 11px; font-weight: 400; color: var(--text-4); }
+
+  .chat-bubble {
+    padding: 16px 18px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+  .chat-bubble p { margin-bottom: 8px; }
+  .chat-bubble p:last-child { margin-bottom: 0; }
+  .chat-bubble strong { color: var(--text-1); font-weight: 600; }
+
+  /* 遥测状态格卡片 */
+  .telemetry-card {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+  }
+  .tele-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .tele-lbl { font-size: 11px; color: var(--text-4); text-transform: uppercase; letter-spacing: 0.5px; }
+  .tele-val { font-size: 17px; font-weight: 600; color: var(--text-1); font-family: var(--mono); }
+  .tele-val.accent { color: var(--good); }
+  .tele-val.pink { color: var(--warn); }
+  .tele-sub { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 日志卡片 */
+  .logs-card {
+    background: #0e0e11;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    overflow: hidden;
+  }
+  .logs-header {
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .logs {
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-3);
+    max-height: 200px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* 路径自检详情卡片 */
+  .paths {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .paths b { color: var(--text-3); font-weight: 500; }
+  .paths .problem {
+    margin-top: 6px;
+    padding: 8px 10px;
+    background: var(--bad-bg);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: var(--r-sm);
+    color: var(--bad);
+  }
+
+  /* ================= 底部对话输入条（Prompt Bar） ================= */
+  .chat-bottom-bar {
+    padding: 14px 28px 20px;
+    background: linear-gradient(180deg, transparent, var(--bg-base) 20%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .chat-input-box {
+    max-width: 860px;
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .chat-input-box:focus-within {
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px var(--accent-subtle);
+  }
+  .input-main-row input {
+    width: 100%;
+    border: none;
+    background: none;
+    outline: none;
+    font-size: 14px;
+    color: var(--text-1);
+  }
+  .input-main-row input::placeholder {
+    color: var(--text-4);
+  }
+  .input-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .input-tools-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tool-pill-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .tool-pill-select select {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-1);
+    cursor: pointer;
+  }
+  .tool-pill-pw {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    font-size: 12px;
+    width: 140px;
+  }
+  .tool-pill-pw input {
+    width: 100%;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-1);
+    font-size: 12px;
+  }
+
+  .btn-play-send {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    background: var(--accent);
+    color: #180b06;
+    border-radius: var(--r-sm);
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: background 0.15s ease, transform 0.05s ease;
+  }
+  .btn-play-send:hover {
+    background: var(--accent-hover);
+  }
+  .btn-play-send:active {
+    transform: scale(0.98);
+  }
+  .btn-play-send:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .chat-hints {
+    margin-top: 8px;
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--text-4);
+  }
+
+  /* ================= 角色表单模态框 ================= */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal-card {
+    width: 440px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
+  .modal-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .form label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .form input[type="text"], .form input[type="number"], .form input[type="password"] {
+    height: 32px;
+    padding: 0 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text-1);
+    font-size: 13px;
+    outline: none;
+  }
+  .form input:focus { border-color: var(--accent); }
+  .form .checks {
+    display: flex;
+    gap: 16px;
+    padding: 6px 0;
+  }
+  .form .checks label {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .modal-footer {
+    padding: 12px 20px;
+    background: rgba(0, 0, 0, 0.15);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn-modal-cancel {
+    padding: 6px 14px;
+    font-size: 12.5px;
+    color: var(--text-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+  }
+  .btn-modal-cancel:hover { color: var(--text-1); }
+  .btn-modal-save {
+    padding: 6px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1a0d08;
+    background: var(--accent);
+    border-radius: var(--r-sm);
+  }
+  .btn-modal-save:hover { background: var(--accent-hover); }
+
+  /* 提示通知条 */
+  #toast {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    font-size: 13px;
+    color: var(--text-1);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 200;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  #toast.bad {
+    border-color: rgba(239, 68, 68, 0.4);
+    color: var(--bad);
+  }
+
+  .empty {
+    padding: 30px 16px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .empty-icon { font-size: 24px; color: var(--accent); }
+  .empty .hint { font-size: 11.5px; color: var(--text-4); line-height: 1.4; }
+  .problem {
+    padding: 8px 12px;
+    background: var(--warn-bg);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: var(--r-sm);
+    color: var(--warn);
+    font-size: 12px;
   }
 </style>
 </head>
 <body>
-<div class="app">
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark"><span>VI</span></div>
-      <div>
-        <div class="brand-title">GTA6<span>Coop</span> <strong>Launcher</strong></div>
-        <div class="brand-sub" id="verinfo">启动器 · —</div>
+<div class="app-container">
+  <!-- 侧边栏：服务器列表、角色库、系统状态 -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">VI</div>
+        <div class="brand-info">
+          <div class="brand-title">GTA6Coop</div>
+          <div class="brand-ver" id="verinfo">启动器 v1.2.0</div>
+        </div>
+      </div>
+      <button class="btn-new-profile" id="btnNew" title="创建新的游戏角色配置">＋ 新角色</button>
+    </div>
+
+    <div class="sidebar-tools">
+      <div class="search-input-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="search" id="fSearch" placeholder="按名称或地址搜索..." autocomplete="off">
+        <span class="kbd-hint">/</span>
+      </div>
+      <div class="scan-row">
+        <div class="port-wrap" title="指定广播扫描端口，多个用逗号隔开">
+          <span>#</span>
+          <input type="text" id="fPorts" placeholder="24888" autocomplete="off">
+        </div>
+        <button class="btn-scan-lan" id="btnScan" title="广播搜索同一网段内的服务器">搜索局域网</button>
+        <button class="btn-probe-icon" id="btnProbe" title="重新探测列表中的服务器">⟳</button>
+      </div>
+      <div class="scan-status-line">
+        <span>网络探测状态</span>
+        <span class="pill" id="pillScan">未在扫</span>
       </div>
     </div>
-    <div class="topbar-spacer"></div>
-    <div class="status-pills">
-      <span class="pill" id="pillGame">游戏：—</span>
-      <span class="pill" id="pillPaths">路径：—</span>
-      <span class="pill" id="pillSave">存档：—</span>
-      <span class="pill" id="pillMods">外挂：—</span>
+
+    <div class="sidebar-nav">
+      <button class="nav-btn active" id="tabBtnServers">服务器</button>
+      <button class="nav-btn" id="tabBtnProfiles">角色 (<span id="profileCount">0</span>)</button>
+      <button class="nav-btn" id="tabBtnPaths">系统自检</button>
     </div>
-  </header>
 
-  <section class="hero">
-    <div>
-      <h1>你的夜生活，<span>现在上线。</span></h1>
-      <p>管理角色、同步规则与联机服务器，准备好后直接驶入夜色。</p>
+    <div class="sidebar-list-container">
+      <!-- 服务器列表视图 -->
+      <div id="viewServers" style="display:flex; flex-direction:column; gap:4px;">
+        <div class="servers" id="servers" role="listbox" aria-label="服务器列表" tabindex="0">
+          <div class="empty"><div>正在载入服务器...</div></div>
+        </div>
+      </div>
+
+      <!-- 角色库视图 -->
+      <div id="viewProfiles" style="display:none;">
+        <div class="profiles" id="profiles"></div>
+      </div>
+
+      <!-- 系统诊断视图 -->
+      <div id="viewPaths" style="display:none;">
+        <div class="paths" id="paths"></div>
+      </div>
     </div>
-    <div class="hero-meta"><span class="live-dot"></span><span>状态每 3 秒自动同步</span></div>
-  </section>
 
-  <section class="summary" aria-label="状态摘要">
-    <div class="metric"><div class="metric-label">角色配置</div><div class="metric-value pink" id="statProfiles">0</div><div class="metric-note" id="statProfilesNote">等待配置</div></div>
-    <div class="metric"><div class="metric-label">服务器探测</div><div class="metric-value accent" id="statServers">—</div><div class="metric-note" id="statServersNote">尚未探测</div></div>
-    <div class="metric"><div class="metric-label">当前会话</div><div class="metric-value" id="statSession">OFFLINE</div><div class="metric-note" id="statSessionNote">游戏进程未运行</div></div>
-    <div class="metric"><div class="metric-label">环境检查</div><div class="metric-value" id="statEnv">—</div><div class="metric-note" id="statEnvNote">等待状态同步</div></div>
-  </section>
+    <div class="sidebar-footer">
+      <div class="footer-pills">
+        <span class="pill" id="pillGame">游戏：—</span>
+        <span class="pill" id="pillPaths">路径：—</span>
+        <span class="pill" id="pillSave">存档：—</span>
+        <span class="pill" id="pillMods">外挂：—</span>
+      </div>
+    </div>
+  </aside>
 
-  <main class="workspace">
-    <div class="col">
-      <section class="panel grow">
-        <div class="panel-head">
-          <div class="panel-title">角色库</div>
-          <span class="pill" id="profileCount">0</span>
-          <div class="spacer"></div>
-          <button class="btn primary" id="btnNew">＋ 新增角色</button>
+  <!-- 右侧主区域：聊天式工作台 -->
+  <main class="chat-main">
+    <header class="chat-header">
+      <div class="picked-target" id="picked">
+        <span class="who">还没选服务器</span>
+        <span class="where">点左侧列表选择，或在下方输入地址</span>
+      </div>
+      <div class="header-actions">
+        <div class="session-tag" id="statSession">OFFLINE</div>
+        <button class="btn-header" id="btnLogs">游戏日志</button>
+      </div>
+    </header>
+
+    <div class="chat-feed" id="chatFeed">
+      <!-- 助手欢迎卡片 -->
+      <div class="chat-msg">
+        <div class="msg-avatar">✦</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>GTA6Coop 联机助手</span>
+            <span class="msg-time">就绪</span>
+          </div>
+          <div class="chat-bubble">
+            <p><strong>你好！欢迎使用 GTA6Coop 联机启动器。</strong></p>
+            <p>你可以从左侧列表选择发现的局域网服务器，或者在下方直接输入目标服务器地址。选好角色后按右下角「启动游戏」即可进入世界。</p>
+          </div>
         </div>
-        <div class="panel-body profiles-body"><div class="profiles" id="profiles"></div></div>
-      </section>
+      </div>
 
-      <section class="panel form-panel" id="formPanel">
-        <div class="panel-head">
-          <div class="panel-title" id="formTitle">新增角色</div>
-          <div class="spacer"></div><button class="btn" id="btnCancel">取消</button>
-        </div>
-        <div class="panel-body">
-          <div class="form">
-            <input type="hidden" id="f_id">
-            <label>角色名称<input type="text" id="f_name" maxlength="32" placeholder="例：主线角色"></label>
-            <label>游戏内昵称<input type="text" id="f_nick" maxlength="24" placeholder="其他玩家看到的名字"></label>
-            <label>服务器地址<input type="text" id="f_host" placeholder="127.0.0.1"></label>
-            <label>连接端口<input type="number" id="f_port" value="24888" min="1" max="65535"></label>
-            <label>密码（可空）<input type="password" id="f_pass" maxlength="64"></label>
-            <label>同步频率 Hz<input type="number" id="f_hz" value="20" min="5" max="50"></label>
-            <div class="checks">
-              <label><input type="checkbox" id="f_anim" checked> 走路动画</label>
-              <label><input type="checkbox" id="f_veh" checked> 载具同步</label>
-              <label><input type="checkbox" id="f_wpn" checked> 武器显示</label>
+      <!-- 状态与遥测摘要卡片 -->
+      <div class="chat-msg">
+        <div class="msg-avatar">◈</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>连接遥测与环境</span>
+          </div>
+          <div class="telemetry-card">
+            <div class="tele-item">
+              <span class="tele-lbl">服务器可达</span>
+              <span class="tele-val accent" id="statServers">—</span>
+              <span class="tele-sub" id="statServersNote">尚未探测</span>
             </div>
-            <div class="full"><span class="form-note">保存后可在角色卡片中启动、套用或管理存档。</span><button class="btn primary" id="btnSave">保存角色</button></div>
+            <div class="tele-item">
+              <span class="tele-lbl">联机配置</span>
+              <span class="tele-val pink" id="statProfiles">0</span>
+              <span class="tele-sub" id="statProfilesNote">角色数</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-lbl">游戏进程</span>
+              <span class="tele-val" id="statSessionNote">游戏未运行</span>
+              <span class="tele-sub">Xbox Series 模式</span>
+            </div>
+            <div class="tele-item">
+              <span class="tele-lbl">系统状态</span>
+              <span class="tele-val" id="statEnv">—</span>
+              <span class="tele-sub" id="statEnvNote">检查中</span>
+            </div>
           </div>
         </div>
-      </section>
+      </div>
+
+      <!-- 游戏日志输出卡片 -->
+      <div class="chat-msg" id="logsMsgWrap" style="display:none;">
+        <div class="msg-avatar">≡</div>
+        <div class="msg-content">
+          <div class="msg-author">
+            <span>游戏运行日志 (GTA6Coop.log)</span>
+          </div>
+          <div class="logs-card">
+            <div class="logs-header">
+              <span>最近运行记录</span>
+              <span style="font-size:10px; color:var(--text-4);">自动截取最后 120 行</span>
+            </div>
+            <div class="logs" id="logs">按「游戏日志」读取...</div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="col">
-      <section class="panel">
-        <div class="panel-head">
-          <div class="panel-title">服务器大厅</div>
-          <div class="spacer"></div><span class="pill" id="pillScan">未在扫</span>
+    <!-- 底部对话输入条 -->
+    <div class="chat-bottom-bar">
+      <div class="chat-input-box">
+        <div class="input-main-row">
+          <input type="text" id="fAddr" placeholder="输入服务器地址 (例如: 192.168.1.20:24888) 或在此筛选..." aria-label="服务器地址" autocomplete="off">
         </div>
-        <div class="panel-body">
-          <div class="lobby-tools">
-            <span class="field" data-glyph="⌕"><input type="search" id="fSearch" placeholder="按名称或地址筛选…" aria-label="筛选服务器" autocomplete="off"></span>
-            <span class="field ports" data-glyph="#"><input type="text" id="fPorts" placeholder="24888" aria-label="要搜索的端口" autocomplete="off" title="对方改了 --port 时把端口写在这里，例：24888,24900（最多 12 个，预搜索的 24888 一定会扫）"></span>
-            <button class="btn" id="btnScan" title="向局域网发一次广播，回来的都列在下面">搜索局域网</button>
-            <button class="btn" id="btnProbe" title="只重新探测列表里这几台">重新探测</button>
+        <div class="input-toolbar">
+          <div class="input-tools-left">
+            <div class="tool-pill-select" title="选择使用的联机角色">
+              <span>👤</span>
+              <select id="pickProfile" aria-label="用哪个角色进这台"></select>
+            </div>
+            <div class="tool-pill-pw" title="服务器密码 (若需要)">
+              <span>🔒</span>
+              <input type="password" id="fPw" placeholder="密码 (若需要)" maxlength="64" autocomplete="off">
+            </div>
           </div>
-          <div class="servers" id="servers" role="listbox" aria-label="服务器列表" tabindex="0"><div class="loading">正在扫描服务器频段…</div></div>
-          <div class="lobby-foot">
-            <select id="pickProfile" aria-label="用哪个角色进这台" title="用哪个角色进这台"></select>
-            <span class="picked" id="picked"><span class="who">还没选服务器</span><span class="where">点列表里任意一行，或在下面直接输地址</span></span>
-            <span class="field" data-glyph="◈"><input type="text" id="fAddr" placeholder="192.168.1.20:24888" aria-label="服务器地址" autocomplete="off"></span>
-            <span class="field pw" data-glyph="◍"><input type="password" id="fPw" placeholder="密码" aria-label="服务器密码" maxlength="64" autocomplete="off"></span>
-            <button class="btn play" id="btnPlay">玩</button>
-          </div>
+          <button class="btn-play-send" id="btnPlay">
+            <span>▷</span> 启动游戏
+          </button>
         </div>
-      </section>
-
-      <section class="panel grow">
-        <div class="panel-head">
-          <div class="panel-title">游戏日志</div>
-          <div class="spacer"></div><button class="btn" id="btnLogs">重新整理</button>
-        </div>
-        <div class="panel-body"><div class="logs" id="logs">按“重新整理”载入…</div></div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head"><div class="panel-title">环境检查</div></div>
-        <div class="panel-body"><div class="paths" id="paths"><div class="loading">正在检查本机路径…</div></div></div>
-      </section>
+      </div>
+      <div class="chat-hints">
+        <span>Enter 启动游戏</span>
+        <span>/ 快速搜索</span>
+        <span>↑↓ 切换服务器</span>
+      </div>
     </div>
   </main>
 </div>
+
+<!-- 角色表单模态框 -->
+<div class="modal-overlay" id="formPanel">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="formTitle">新增角色</div>
+      <button class="btn-modal-cancel" id="btnCancel">✕</button>
+    </div>
+    <div class="modal-body form">
+      <input type="hidden" id="f_id">
+      <label>角色名称<input type="text" id="f_name" maxlength="32" placeholder="例：主线角色"></label>
+      <label>游戏内昵称<input type="text" id="f_nick" maxlength="24" placeholder="其他玩家看到的名字"></label>
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:8px;">
+        <label>服务器地址<input type="text" id="f_host" placeholder="127.0.0.1"></label>
+        <label>端口<input type="number" id="f_port" value="24888" min="1" max="65535"></label>
+      </div>
+      <label>密码（可空）<input type="password" id="f_pass" maxlength="64" placeholder="无密码请留空"></label>
+      <label>同步频率 Hz<input type="number" id="f_hz" value="20" min="5" max="50"></label>
+      <div class="checks">
+        <label><input type="checkbox" id="f_anim" checked> 走路动画</label>
+        <label><input type="checkbox" id="f_veh" checked> 载具同步</label>
+        <label><input type="checkbox" id="f_wpn" checked> 武器显示</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" id="btnCancel2">取消</button>
+      <button class="btn-modal-save" id="btnSave">保存配置</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -581,7 +1172,7 @@ function api(path, opts) {
     return r.json().catch(function () { return {}; }).then(function (j) {
       if (!r.ok) {
         var e = new Error(j.error || ('HTTP ' + r.status));
-        e.code = j.code;          // 後端的原因碼（NO_PLUGIN / NEED_PASSWORD …）決定 UI 下一步怎麼走
+        e.code = j.code;
         throw e;
       }
       return j;
@@ -591,23 +1182,23 @@ function api(path, opts) {
 
 function renderHeader() {
   var s = state;
-  $('verinfo').textContent = '启动器 v' + s.launcherVersion + ' · 协议 v' + s.protocolVersion;
+  $('verinfo').textContent = 'v' + s.launcherVersion + ' · proto v' + s.protocolVersion;
   var g = $('pillGame');
-  if (s.running.game) { g.className = 'pill warn'; g.textContent = '游戏：运行中 (PID ' + s.running.pid + ')'; }
-  else { g.className = 'pill'; g.textContent = '游戏：未运行'; }
+  if (s.running.game) { g.className = 'pill warn'; g.textContent = '运行中 (PID ' + s.running.pid + ')'; }
+  else { g.className = 'pill'; g.textContent = '游戏未运行'; }
 
   var pp = $('pillPaths');
   pp.className = 'pill ' + (s.paths.ok ? 'ok' : 'bad');
-  pp.textContent = '路径：' + (s.paths.ok ? '正常' : '有问题');
+  pp.textContent = '路径：' + (s.paths.ok ? '正常' : '异常');
 
   var ps = $('pillSave');
   ps.className = 'pill ' + (s.save.found ? 'ok' : 'warn');
-  ps.textContent = '存档：' + (s.save.found ? (s.save.files + ' 文件 / ' + fmtBytes(s.save.bytes)) : '未找到');
+  ps.textContent = '存档：' + (s.save.found ? (s.save.files + '文件') : '未找到');
 
   var pm = $('pillMods');
   var modsOk = s.mods.viceHook && s.mods.plugin;
   pm.className = 'pill ' + (modsOk ? 'ok' : 'bad');
-  pm.textContent = '外挂：' + (modsOk ? '已安装' : '缺少') + (s.mods.trainer ? ' +修改器' : '');
+  pm.textContent = '外挂：' + (modsOk ? '已安装' : '缺少');
 }
 
 function renderSummary() {
@@ -615,15 +1206,15 @@ function renderSummary() {
   var reachable = serverSnapshot.filter(function (s) { return s.reachable; }).length;
   var problems = (state.paths.problems || []).length;
   $('statProfiles').textContent = profiles.length;
-  $('statProfilesNote').textContent = profiles.length ? '可用联机配置已就绪' : '创建第一个联机配置';
+  $('statProfilesNote').textContent = profiles.length ? '配置已就绪' : '创建第一个角色';
   $('statServers').textContent = serverSnapshot.length ? reachable + ' / ' + serverSnapshot.length : '—';
-  $('statServersNote').textContent = serverSnapshot.length ? '可达服务器 / 已发现' : '点击右侧重新探测';
+  $('statServersNote').textContent = serverSnapshot.length ? '在线 / 总数' : '尚未探测';
   $('statSession').textContent = state.running.game ? 'ONLINE' : 'OFFLINE';
-  $('statSession').className = 'metric-value ' + (state.running.game ? 'accent' : '');
-  $('statSessionNote').textContent = state.running.game ? '进程 PID ' + state.running.pid + ' 正在运行' : '游戏进程未运行';
+  $('statSession').className = 'session-tag ' + (state.running.game ? 'accent' : '');
+  $('statSessionNote').textContent = state.running.game ? 'PID ' + state.running.pid + ' 运行中' : '游戏未运行';
   $('statEnv').textContent = state.paths.ok ? 'READY' : 'CHECK';
-  $('statEnv').className = 'metric-value ' + (state.paths.ok ? 'accent' : 'pink');
-  $('statEnvNote').textContent = problems ? problems + ' 项路径问题待处理' : '安装路径与外挂检查通过';
+  $('statEnv').className = 'tele-val ' + (state.paths.ok ? 'accent' : 'pink');
+  $('statEnvNote').textContent = problems ? problems + ' 项路径待处理' : '组件检查通过';
 }
 
 function renderProfiles() {
@@ -632,7 +1223,7 @@ function renderProfiles() {
   var profiles = state.profiles || [];
   $('profileCount').textContent = profiles.length;
   if (!profiles.length) {
-    box.innerHTML = '<div class="empty"><div class="empty-icon">✦</div><div>还没有角色配置</div><span class="hint">点击“新增角色”建立第一个联机角色，每个角色可使用独立昵称、服务器与同步设置。</span></div>';
+    box.innerHTML = '<div class="empty"><div class="empty-icon">✦</div><div>还没有角色配置</div><span class="hint">点击上方“＋ 新角色”创建第一个配置。</span></div>';
     return;
   }
   profiles.forEach(function (p, index) {
@@ -649,7 +1240,7 @@ function renderProfiles() {
       ? '存档备份：' + fmtBytes(p.backup.bytes) + ' · ' + fmtTime(p.backup.at)
       : '存档备份：无';
     el.innerHTML =
-      '<div class="profile-top"><div><div class="profile-id">LOADOUT ' + String(index + 1).padStart(2, '0') + '</div><h3>' + esc(p.name) + '</h3><div class="profile-nick">@' + esc(p.nickname) + '</div></div><span class="tag">' + esc(p.hz) + ' Hz</span></div>' +
+      '<div class="profile-top"><div><div class="profile-id">#' + String(index + 1).padStart(2, '0') + '</div><h3>' + esc(p.name) + '</h3><div class="profile-nick">@' + esc(p.nickname) + '</div></div><span class="tag">' + esc(p.hz) + ' Hz</span></div>' +
       '<div class="profile-server"><span>' + esc(server.host) + ':' + esc(server.port) + '</span></div>' +
       '<div class="profile-meta">' + tags + '</div>' +
       '<div class="profile-backup">' + esc(backup) + '</div>' +
@@ -666,20 +1257,15 @@ function renderProfiles() {
   });
 }
 
-/* --- 大廳狀態 -----------------------------------------------------------------
-   picked 是用 host:port 當身分的「已鎖定那台」；searchQ 只影響顯示，
-   serverSnapshot 始終是完整清單（統計格要算全部，不能被篩選結果騙了）。 */
 var picked = null;
 var searchQ = '';
 var lobbyReady = false;
 var playSeq = 0;
-var playInFlight = false;      // 「检查中…」期間刷新不准把按鈕改回去
+var playInFlight = false;
 
 function keyOf(s) { return String(s.host).toLowerCase() + ':' + s.port; }
 function sameServer(a, b) { return !!a && !!b && keyOf(a) === keyOf(b); }
 
-/* 位址有三種來路：後端的 alternates 物件、清單字串（'1.2.3.4:24888' / '[::1]:24888'）、收藏裡的 routes。
-   全部收成一種。前端不要再各自 split(':')：IPv6 一定切錯，而且切錯是靜默的。 */
 function asEndpoint(a) {
   if (!a) return null;
   if (typeof a === 'object') {
@@ -688,9 +1274,9 @@ function asEndpoint(a) {
     return h && p >= 1 && p <= 65535 ? { host: h, port: p } : null;
   }
   var s = String(a).trim();
-  var m = s.match(/^\[([^\]]+)\]:(\d{1,5})$/);                 // [::1]:24888
+  var m = s.match(/^\[([^\]]+)\]:(\d{1,5})$/);
   if (m) return { host: m[1], port: parseInt(m[2], 10) };
-  var i = s.lastIndexOf(':');                                  // host:24888
+  var i = s.lastIndexOf(':');
   if (i <= 0 || i === s.length - 1) return null;
   var tail = s.slice(i + 1);
   if (!/^\d{1,5}$/.test(tail)) return null;
@@ -699,7 +1285,6 @@ function asEndpoint(a) {
   return host && port >= 1 && port <= 65535 ? { host: host, port: port } : null;
 }
 
-/* 顯示 / 回填用：IPv6 不加方括號就成了 '::1:24888'，谁也切不回來。 */
 function displayHost(a) {
   var e = asEndpoint(a);
   if (!e) return String(a == null ? '' : a);
@@ -714,15 +1299,12 @@ function visibleServers() {
   var q = searchQ.trim().toLowerCase();
   if (!q) return serverSnapshot;
   return serverSnapshot.filter(function (s) {
-    // 其他路由也算：拿到的是區域網路那條位址的人，搜自己那串數字也得要找得到
     var hay = String(s.name || '') + ' ' + displayAddr(s) + ' ' +
       rowAlternates(s).map(displayAddr).join(' ');
     return hay.toLowerCase().indexOf(q) >= 0;
   });
 }
 
-/* 一列的其他位址：這一輪廣播合併回來的 alternates，加上收藏裡存過的 routes。
-   兩者都要，否則重新整理後（只剩 routes）列表列就不承認自己有第二個位址。 */
 function rowAlternates(s) {
   var out = [];
   var add = function (a) {
@@ -738,15 +1320,11 @@ function rowAlternates(s) {
   return out;
 }
 
-/* 這列是不是「当前选中的那一台」——連它的其他路由一起判。
-   切到 VPN 那條以後，代表地址已經不是選中的那個，不這樣判就整列不亮（玩家不知道自己在哪台）。 */
 function rowHolds(sel, s) {
   if (!sel) return false;
   return sameServer(sel, s) || rowAlternates(s).some(function (a) { return keyOf(a) === keyOf(sel); });
 }
 
-/* 列表列的其他路由：data-alts 存的是 JSON（不是空格分隔字串）——
-   IPv6 的位址本身帶冒號，用冒號拼出來的欄位一定切錯。 */
 function altListOf(el) {
   var raw = el && el.getAttribute ? el.getAttribute('data-alts') : null;
   if (!raw) return [];
@@ -756,22 +1334,24 @@ function altListOf(el) {
 
 function serverRow(s, index) {
   var status = s.reachable
-    ? (s.players + '/' + s.maxPlayers + ' 人 · ' + s.pingMs + ' ms' + (s.passwordRequired ? ' · 需密码' : ''))
+    ? (s.players + '/' + s.maxPlayers + ' 人 · ' + s.pingMs + ' ms' + (s.passwordRequired ? ' · 密码' : ''))
     : ('✕ ' + (s.error || '没有回应'));
   var color = s.reachable ? (s.pingMs < 60 ? 'var(--good)' : (s.pingMs < 140 ? 'var(--warn)' : 'var(--bad)')) : 'var(--bad)';
-  var via = s.source === 'lan' ? '局域网' : (s.source === 'played' ? '玩过' : (s.source === 'plugin' ? '游戏内清单' : ''));
+  var via = s.source === 'lan' ? '局域网' : (s.source === 'played' ? '玩过' : (s.source === 'plugin' ? '列表' : ''));
   var on = rowHolds(picked, s);
   var alts = rowAlternates(s);
-  // 密碼不放 data- 屬性：要用的時候從 state.book 依 host:port 查（清單列在 DOM 裡就會被人看見）
   return '<div class="server" role="option" aria-selected="' + (on ? 'true' : 'false') + '"' +
     ' data-host="' + esc(s.host) + '" data-port="' + esc(s.port) + '" data-name="' + esc(s.name) + '"' +
     ' data-src="' + esc(s.source || 'manual') + '"' +
     (alts.length ? ' data-alts="' + esc(JSON.stringify(alts)) + '"' : '') + '>' +
-    '<span class="nm">' + esc(s.name) + (via ? '<span class="via"> · ' + via + '</span>' : '') +
-    (alts.length ? '<span class="via" title="同一台服务器的其他地址（局域网／VPN 那张卡都能连）">' +
-      ' · ' + (alts.length + 1) + ' 个地址</span>' : '') + '</span>' +
-    '<span class="st" style="color:' + color + '"><span class="server-status">' + esc(status) + '</span></span>' +
-    '<span class="endpoint">' + esc(displayAddr(s)) + '</span></div>';
+    '<div class="server-head-row">' +
+      '<span class="nm">' + esc(s.name) + (via ? '<span class="via">· ' + via + '</span>' : '') +
+      (alts.length ? '<span class="via" title="同一台服务器的其他地址">· ' + (alts.length + 1) + ' 个地址</span>' : '') + '</span>' +
+      '<span class="st" style="color:' + color + '"><span class="server-status">' + esc(status) + '</span></span>' +
+    '</div>' +
+    '<div class="server-sub-row">' +
+      '<span class="endpoint">' + esc(displayAddr(s)) + '</span>' +
+    '</div></div>';
 }
 
 function renderServers(list) {
@@ -780,26 +1360,23 @@ function renderServers(list) {
   var box = $('servers');
   if (!serverSnapshot.length) {
     picked = null;
-    box.innerHTML = '<div class="empty"><div class="empty-icon">⌁</div><div>还没有任何服务器记录</div>' +
-      '<span class="hint">按“搜索局域网”问一次同一网段，或在下面直接输地址（例：192.168.1.20:24888）。</span></div>';
+    box.innerHTML = '<div class="empty"><div class="empty-icon">✦</div><div>还没有任何服务器记录</div>' +
+      '<span class="hint">按上方“搜索局域网”，或在下方输入地址（例：192.168.1.20:24888）。</span></div>';
     renderPicked();
     return;
   }
   var rows = visibleServers();
   if (!rows.length) {
-    box.innerHTML = '<div class="empty"><div class="empty-icon">⌁</div><div>没有匹配“' + esc(searchQ.trim()) + '”的服务器</div>' +
-      '<span class="hint">清单里有 ' + serverSnapshot.length + ' 台。换个关键字，或按“搜索局域网”找新的。</span>' +
-      (picked ? '<div class="problem" style="margin-top:12px">已锁定的 ' + esc(displayAddr(picked)) +
-        ' 被筛掉了——按“玩”仍会连这台。</div>' : '') + '</div>';
+    box.innerHTML = '<div class="empty"><div class="empty-icon">⌕</div><div>没有匹配“' + esc(searchQ.trim()) + '”的服务器</div>' +
+      '<span class="hint">共有 ' + serverSnapshot.length + ' 台记录。换个关键字，或搜索局域网。</span>' +
+      (picked ? '<div class="problem" style="margin-top:8px">已锁定的 ' + esc(displayAddr(picked)) + ' 被隐藏，按启动仍会连接。</div>' : '') + '</div>';
     renderPicked();
     return;
   }
   box.innerHTML = rows.map(serverRow).join('');
-  // 鎖定的那台不在篩選結果裡時，講清楚——否則「玩」會玩一個看不见的東西
   if (picked && !rows.some(function (s) { return rowHolds(picked, s); })) {
     box.insertAdjacentHTML('afterbegin',
-      '<div class="problem">已锁定的 ' + esc(displayAddr(picked)) +
-      ' 被上面的筛选藏起来了——“玩”仍会连这台。</div>');
+      '<div class="problem">已锁定的 ' + esc(displayAddr(picked)) + ' 被上方筛选隐藏，按启动仍会连接。</div>');
   }
   renderPicked();
 }
@@ -809,10 +1386,8 @@ function renderPicked() {
   if (!el) return;
   var prof = currentProfile();
   if (!picked) {
-    el.innerHTML = '<span class="who">还没选服务器</span><span class="where">点列表里任意一行，或在右边直接输地址</span>';
+    el.innerHTML = '<span class="who">还没选服务器</span><span class="where">点左侧列表选择，或在下方输入地址</span>';
   } else {
-    // 路由膠囊：整組跟著選中狀態走，所以換到 VPN 那條還切得回區域網路這條。
-    // data-route-idx 是 picked.group 的下標：位址不靠字串往來，IPv6 才不會被冒號切爛。
     var alts = [];
     (picked.group || []).forEach(function (a, i) { if (keyOf(a) !== keyOf(picked)) alts.push({ a: a, i: i }); });
     el.innerHTML = '<span class="who">' + esc(picked.name || displayAddr(picked)) + '</span>' +
@@ -822,13 +1397,10 @@ function renderPicked() {
           esc(displayAddr(o.a)) + '（同一台服务器）">' + esc(displayHost(o.a)) + '</button>';
       }).join('') : '') + '</span>';
   }
-  // 請求進行中不要動按鈕：refresh() 每 3 秒跑一次，會把「检查中…」蓋回「玩（…）」，
-  // 玩家就以為可以再按一次（然後啟動兩次）。
   if (playInFlight) return;
-  $('btnPlay').textContent = '玩（' + (prof ? prof.name : '新角色') + '）';
+  $('btnPlay').innerHTML = '<span>▷</span> 启动游戏（' + (prof ? prof.name : '新角色') + '）';
 }
 
-/* 從清單列取得候選伺服器（密碼一律查收藏，不在 DOM 裡） */
 function pickedFromRow(row) {
   return {
     host: row.getAttribute('data-host'),
@@ -849,61 +1421,54 @@ function renderProfilePicker() {
   if (!sel.value && list.length) sel.value = list[0].id;
 }
 
-/* 玩：後端會先探一次。要密碼 → 問；連不上 → 讓你知道並給你「照常啟動」。 */
 function play(force) {
   var addr = $('fAddr').value.trim();
-  if (!addr) { toast('先选一台服务器，或在下面输地址', true); $('fAddr').focus(); return; }
+  if (!addr) { toast('先选一台服务器，或在下方输入地址', true); $('fAddr').focus(); return; }
   var prof = currentProfile();
   var body = {
     address: addr,
     password: $('fPw').value,
     profileId: prof ? prof.id : undefined,
-    // 一個角色都沒有時讓後端建預設角色（名字取清單那台的主機名）
     createProfile: prof ? undefined : { name: '默认角色', nickname: '玩家' },
     force: !!force,
   };
-  // 世代計數：問完「照常啟動」會再接一次 play(true)，前一次的收尾不能再把按鈕還原
-  // （否則第二次請求進行中按鈕是可按的，會發出兩次啟動）
   var seq = ++playSeq;
   var btn = $('btnPlay');
   playInFlight = true;
   btn.disabled = true;
-  btn.textContent = force ? '启动中…' : '检查中…';
+  btn.innerHTML = '<span>⏳</span> ' + (force ? '启动中…' : '检查中…');
   var restore = function () {
     if (seq !== playSeq) return;
     playInFlight = false;
     btn.disabled = false;
-    btn.textContent = '玩（' + (currentProfile() ? currentProfile().name : '新角色') + '）';
+    btn.innerHTML = '<span>▷</span> 启动游戏（' + (currentProfile() ? currentProfile().name : '新角色') + '）';
   };
   api('/api/play', { method: 'POST', body: body }).then(function (r) {
     if (r.needPassword) {
       restore();
-      toast('「' + r.server.name + '」要密码 —— 填进密码栏再按玩', true);
+      toast('「' + r.server.name + '」需要密码 —— 填入密码栏后再按启动', true);
       $('fPw').focus();
       return;
     }
     if (r.unreachable) {
-      if (confirm(r.error + '\n\n（取消就回列表换一台）')) play(true);
-      else { restore(); toast('已取消，没有启动'); }
+      if (confirm(r.error + '\n\n（取消就换一台服务器）')) play(true);
+      else { restore(); toast('已取消启动'); }
       return;
     }
     var group = picked && keyOf(picked) === keyOf(r.server) ? picked.group : null;
     picked = { host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source };
     picked.group = group || [picked];
     picked.password = $('fPw').value || undefined;
-    // 警告要跟成功訊息併在一條：分開兩次 toast() 後一條會蓋掉前一條，
-    // 玩家就看不到 PID 與「第一次載入要等」這句。
-    toast('已启动（PID ' + r.running.pid + '）· ' + r.server.name + '。第一次载入要等 1~2 分钟'
+    toast('已启动（PID ' + r.running.pid + '）· ' + r.server.name + '。首次载入需 1~2 分钟'
       + (r.warning ? '\n' + r.warning : ''), !r.warning);
     renderPicked();
     refresh();
     loadServers();
     restore();
   }).catch(function (e) {
-    // 外掛/鉤子缺失是可以硬啟動的（進遊戲再自己處理）；其他原因不行
     if (e.code === 'NO_PLUGIN' || e.code === 'NO_HOOK') {
       if (confirm(e.message + '\n\n（取消就先去装好；确定就照样启动）')) play(true);
-      else { restore(); toast('已取消，没有启动'); }
+      else { restore(); toast('已取消启动'); }
       return;
     }
     restore();
@@ -912,7 +1477,6 @@ function play(force) {
   });
 }
 
-/* 端口欄：「24888, 24900-24904」都收。對方常用非預設埠，只掃 24888 會掃不到人。 */
 function parsePortsField(raw) {
   var out = [];
   String(raw == null ? '' : raw).split(/[,;\s]+/).forEach(function (tok) {
@@ -921,7 +1485,6 @@ function parsePortsField(raw) {
     if (range) {
       var a = parseInt(range[1], 10), b = parseInt(range[2], 10);
       if (a > b) { var t = a; a = b; b = t; }
-      // 上限與後端 scanLan 一致（12 個埠）：多寫的會被靜默丢掉，不如這裡就擋住
       for (var p = a; p <= b && out.length < 12; p++) out.push(p);
       return;
     }
@@ -932,47 +1495,42 @@ function parsePortsField(raw) {
 }
 
 function scan() {
-  var btn = $('btnScan'), pill = $('pillScan');
-  btn.disabled = true;
+  var pill = $('pillScan');
+  var btn = $('btnScan');
   var ports = parsePortsField($('fPorts').value);
-  var last = '';
   pill.className = 'pill warn';
   pill.textContent = '正在广播…';
-  var iv = setInterval(function () { last = last + '.'; if (last.length > 3) last = '…'; pill.textContent = '正在广播' + last; }, 320);
-  api('/api/discover', { method: 'POST', body: { ports: ports } }).then(function (r) {
+  btn.disabled = true;
+  var dots = 0;
+  var ticker = setInterval(function () {
+    dots = (dots + 1) % 4;
+    pill.textContent = '正在广播' + '.'.repeat(dots);
+  }, 400);
+  api('/api/discover', { method: 'POST', body: { ports: ports.length ? ports : undefined, timeoutMs: 2200 } }).then(function (r) {
+    clearInterval(ticker);
     var hits = r.found || [];
-    if (hits.length) toast('局域网找到 ' + hits.length + ' 台');
-    else {
-      toast('问过 ' + (r.ports || []).join('、') + ' 都没人回应 —— 对方不在同一网段，或用了别的端口（写在左边端口栏再搜一次）', true);
-      $('fPorts').focus();
-    }
-    return loadServers().then(function () {
-      // 掃到的排在最前面（pingMs 最小），所以直接鎖第一台
-      if (hits.length && serverSnapshot.length) selectServer(serverSnapshot[0]);
-    });
+    toast(hits.length ? ('局域网找到 ' + hits.length + ' 台服务器') : ('局域网没有回应（已问过 ' + r.ports.join(',') + '）'), !hits.length);
+    refresh();
+    return api('/api/servers?limit=60');
+  }).then(function (res) {
+    renderServers(res.servers);
+    if (res.servers.length) selectServer(res.servers[0]);
   }).catch(function (e) {
-    toast('掃描失敗：' + e.message, true);
+    toast('扫描失败：' + e.message, true);
   }).finally(function () {
-    clearInterval(iv);
+    clearInterval(ticker);
     pill.className = 'pill';
     pill.textContent = '未在扫';
     btn.disabled = false;
   });
 }
 
-/* 收藏裡這台的密碼（後端 buildState 已經連同 book 一起送來） */
 function bookEntryFor(srv) {
   var list = (state && state.book) || [];
   return list.filter(function (b) { return keyOf(b) === keyOf(srv); })[0] || null;
 }
 
-/* 一台伺服器的所有可連位址（代表 + 其他路由）。換了路由也要留著整組，
-   否則切到 VPN 那條就回不了區域網路那條（只能重掃）。
-   唯一來源是 serverSnapshot（列表列的 data-alts 就是從這裡來的），不要再從 DOM 拼一次：
-   兩套拼法曾經各有一半，結果膠囊裡出現 'undefined:NaN' 這種切不回去的路由。 */
 function routeGroupFor(srv) {
-  // 找「这一台」在清單上的那一列：srv 可能是別的路由（選中的是 VPN 那條時），
-  // 所以要連列的 alternates/routes 一起比，不然回到頁面重新整理後就切不回來。
   var rows = serverSnapshot || [];
   var base = srv;
   for (var i = 0; i < rows.length; i++) {
@@ -990,10 +1548,9 @@ function routeGroupFor(srv) {
   return out;
 }
 
-/* fillPw：預設＝照收藏補密碼；'keep'＝不動密碼欄（玩家剛打进去的那串不能被蓋掉）。 */
 function selectServer(srv, fillPw) {
   var e = asEndpoint(srv);
-  if (!e) return null;                    // 位址不合法就別鎖：以前會鎖出 host undefined / port NaN 的幽靈
+  if (!e) return null;
   picked = { host: e.host, port: e.port, name: srv.name || '', source: srv.source || 'manual' };
   picked.group = srv.__group || routeGroupFor(srv);
   var hit = bookEntryFor(picked);
@@ -1004,7 +1561,6 @@ function selectServer(srv, fillPw) {
   box.querySelectorAll('.server[aria-selected="true"]').forEach(function (el) { el.setAttribute('aria-selected', 'false'); });
   var row = box.querySelector('.server[data-host="' + CSS.escape(String(picked.host)) + '"][data-port="' + picked.port + '"]');
   if (!row) {
-    // 選中的是這列的第二條路由：data-host 不會命中，用 data-alts 認列（等下一次刷新才亮太慢了）
     row = Array.prototype.filter.call(box.querySelectorAll('.server'), function (el) {
       return altListOf(el).some(function (a) { return keyOf(a) === keyOf(picked); });
     })[0] || null;
@@ -1024,108 +1580,169 @@ function currentProfile() {
 
 function renderPaths() {
   var p = state.paths;
-  var rows = [['LARP', p.larp], ['游戏', p.game], ['存档', p.saves], ['mods', p.mods]];
+  var rows = [['LARP 根目录', p.larp], ['游戏本体', p.game], ['存档位置', p.saves], ['mods 目录', p.mods]];
   var html = '';
   rows.forEach(function (r) {
-    html += '<b>' + esc(r[0]) + '</b><span class="mono">' + esc(r[1] || '—') + '</span>';
+    html += '<div style="margin-bottom:6px;"><b>' + esc(r[0]) + '</b><div class="mono" style="font-size:11px; color:var(--text-3); word-break:break-all;">' + esc(r[1] || '—') + '</div></div>';
   });
   if (p.problems && p.problems.length) {
-    html += '<div class="problem"><strong>需要处理：</strong> ' + p.problems.map(esc).join(' · ') + '</div>';
+    html += '<div class="problem"><strong>待处理问题：</strong><br>' + p.problems.map(esc).join('<br>') + '</div>';
   }
   $('paths').innerHTML = html;
 }
 
-function render() {
-  if (!state) return;
-  renderHeader();
-  renderSummary();
-  renderProfiles();
-  renderPaths();
-  renderProfilePicker();
-  renderPicked();
+function openForm(profile) {
+  var isEdit = !!profile;
+  $('formTitle').textContent = isEdit ? '编辑角色：' + profile.name : '新增角色';
+  $('f_id').value = isEdit ? profile.id : '';
+  $('f_name').value = isEdit ? profile.name : '';
+  $('f_nick').value = isEdit ? profile.nickname : '';
+  $('f_host').value = isEdit && profile.server ? profile.server.host : ((picked && picked.host) || '127.0.0.1');
+  $('f_port').value = isEdit && profile.server ? profile.server.port : ((picked && picked.port) || 24888);
+  $('f_pass').value = isEdit && profile.server ? (profile.server.password || '') : ((picked && picked.password) || '');
+  $('f_hz').value = isEdit ? profile.hz : 20;
+  var sync = (isEdit && profile.sync) || { anim: true, vehicle: true, weapon: true };
+  $('f_anim').checked = sync.anim !== false;
+  $('f_veh').checked = sync.vehicle !== false;
+  $('f_wpn').checked = sync.weapon !== false;
+  $('formPanel').className = 'modal-overlay open';
+  $('f_name').focus();
 }
 
-var pendingId = null;
+function closeForm() {
+  $('formPanel').className = 'modal-overlay';
+}
+
+function collectForm() {
+  var name = $('f_name').value.trim();
+  if (!name) { toast('角色名称不能为空', true); $('f_name').focus(); return null; }
+  var nickname = $('f_nick').value.trim() || name;
+  return {
+    id: $('f_id').value || undefined,
+    name: name,
+    nickname: nickname,
+    server: {
+      host: $('f_host').value.trim() || '127.0.0.1',
+      port: parseInt($('f_port').value, 10) || 24888,
+      password: $('f_pass').value,
+    },
+    hz: parseInt($('f_hz').value, 10) || 20,
+    sync: {
+      anim: $('f_anim').checked,
+      vehicle: $('f_veh').checked,
+      weapon: $('f_wpn').checked,
+    },
+  };
+}
+
 function refresh() {
-  return api('/api/state').then(function (s) { state = s; render(); }).catch(function (e) {
-    toast('读取状态失败：' + e.message, true);
+  return api('/api/state').then(function (s) {
+    state = s;
+    renderHeader();
+    renderSummary();
+    renderProfiles();
+    renderProfilePicker();
+    renderPaths();
+    if (!lobbyReady) {
+      lobbyReady = true;
+      loadServers();
+    }
+  }).catch(function (e) {
+    toast('连接启动器核心失败：' + e.message, true);
   });
 }
 
-function openForm(profile) {
-  pendingId = profile ? profile.id : null;
-  $('formTitle').textContent = profile ? '编辑角色' : '新增角色';
-  $('f_id').value = profile ? profile.id : '';
-  $('f_name').value = profile ? profile.name : '';
-  $('f_nick').value = profile ? profile.nickname : '';
-  $('f_host').value = profile ? profile.server.host : '127.0.0.1';
-  $('f_port').value = profile ? profile.server.port : 24888;
-  $('f_pass').value = profile ? profile.server.password : '';
-  $('f_hz').value = profile ? profile.hz : 20;
-  $('f_anim').checked = profile ? profile.sync.anim : true;
-  $('f_veh').checked = profile ? profile.sync.vehicle : true;
-  $('f_wpn').checked = profile ? profile.sync.weapon : true;
-  $('formPanel').style.display = '';
-  $('f_name').focus();
-}
-function closeForm() { $('formPanel').style.display = 'none'; pendingId = null; }
-function collectForm() {
-  return {
-    id: pendingId || undefined,
-    name: $('f_name').value.trim() || '新角色',
-    nickname: $('f_nick').value.trim() || $('f_name').value.trim() || '玩家',
-    server: {
-      host: $('f_host').value.trim() || '127.0.0.1',
-      port: Math.max(1, Math.min(65535, parseInt($('f_port').value, 10) || 24888)),
-      password: $('f_pass').value,
-    },
-    hz: Math.max(5, Math.min(50, parseInt($('f_hz').value, 10) || 20)),
-    sync: { anim: $('f_anim').checked, vehicle: $('f_veh').checked, weapon: $('f_wpn').checked },
-  };
+function loadServers() {
+  $('btnProbe').disabled = true;
+  return api('/api/servers?limit=60').then(function (r) {
+    renderServers(r.servers);
+    if (!picked && state && state.selection && state.selection.server) {
+      selectServer(state.selection.server);
+    } else if (picked) {
+      var sel = picked;
+      selectServer(sel);
+    }
+  }).catch(function (e) {
+    toast('探测失败：' + e.message, true);
+  }).finally(function () {
+    $('btnProbe').disabled = false;
+  });
 }
 
-document.addEventListener('click', function (ev) {
+// 侧边栏视图切换
+$('tabBtnServers').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn active';
+  $('tabBtnProfiles').className = 'nav-btn';
+  $('tabBtnPaths').className = 'nav-btn';
+  $('viewServers').style.display = 'flex';
+  $('viewProfiles').style.display = 'none';
+  $('viewPaths').style.display = 'none';
+});
+$('tabBtnProfiles').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn';
+  $('tabBtnProfiles').className = 'nav-btn active';
+  $('tabBtnPaths').className = 'nav-btn';
+  $('viewServers').style.display = 'none';
+  $('viewProfiles').style.display = 'block';
+  $('viewPaths').style.display = 'none';
+});
+$('tabBtnPaths').addEventListener('click', function () {
+  $('tabBtnServers').className = 'nav-btn';
+  $('tabBtnProfiles').className = 'nav-btn';
+  $('tabBtnPaths').className = 'nav-btn active';
+  $('viewServers').style.display = 'none';
+  $('viewProfiles').style.display = 'none';
+  $('viewPaths').style.display = 'block';
+});
+
+// 事件监听
+$('profiles').addEventListener('click', function (ev) {
   var btn = ev.target.closest('button[data-act]');
   if (!btn) return;
-  var id = btn.getAttribute('data-id');
   var act = btn.getAttribute('data-act');
-  var profile = (state && state.profiles || []).filter(function (p) { return p.id === id; })[0];
-  if (!profile && act !== 'launchX' && act !== 'launchS') return;
+  var id = btn.getAttribute('data-id');
+  var profile = (state.profiles || []).filter(function (p) { return p.id === id; })[0];
+  if (!profile && act !== 'edit') return;
 
-  btn.disabled = true;
   var done = function (msg, bad) {
-    if (msg) toast(msg, bad);
     btn.disabled = false;
+    toast(msg, bad);
     refresh();
   };
-  if (act === 'edit') { openForm(profile); btn.disabled = false; return; }
+
+  btn.disabled = true;
   if (act === 'launchX' || act === 'launchS') {
-    api('/api/launch', { method: 'POST', body: { id: id, mode: act === 'launchS' ? 'S' : 'X' } })
-      .then(function (r) { done('已启动（PID ' + r.running.pid + '），第一次加载需要等待 1~2 分钟'); })
+    api('/api/launch', { method: 'POST', body: { id: id, mode: act === 'launchX' ? 'X' : 'S' } })
+      .then(function (r) { done('已启动（PID ' + r.running.pid + '）· ' + profile.name); })
       .catch(function (e) { done('启动失败：' + e.message, true); });
     return;
   }
   if (act === 'apply') {
     api('/api/profiles/' + encodeURIComponent(id) + '/apply', { method: 'POST' })
-      .then(function () { done('已套用设置到 mods\\GTA6Coop.ini 与 GTA6Coop.servers'); })
+      .then(function () { done('已套用配置到游戏目录'); })
       .catch(function (e) { done('套用失败：' + e.message, true); });
     return;
   }
   if (act === 'backup') {
     api('/api/profiles/' + encodeURIComponent(id) + '/backup', { method: 'POST' })
-      .then(function (r) { done('已备份当前存档：' + r.meta.files + ' 文件 / ' + fmtBytes(r.meta.bytes)); })
+      .then(function (r) { done('已备份当前存档：' + r.backup.files + ' 文件 / ' + fmtBytes(r.backup.bytes)); })
       .catch(function (e) { done('备份失败：' + e.message, true); });
     return;
   }
   if (act === 'restore') {
-    if (!confirm('要用“' + profile.name + '”的存档覆盖当前存档吗？\n（会先自动快照当前存档，出错可回溯）')) { btn.disabled = false; return; }
+    if (!confirm('要用“' + profile.name + '”的存档覆盖当前存档吗？\n（会先自动快照备份当前存档）')) { btn.disabled = false; return; }
     api('/api/profiles/' + encodeURIComponent(id) + '/restore', { method: 'POST' })
       .then(function (r) { done('已还原存档：' + r.restored.files + ' 文件 / ' + fmtBytes(r.restored.bytes)); })
       .catch(function (e) { done('还原失败：' + e.message, true); });
     return;
   }
+  if (act === 'edit') {
+    btn.disabled = false;
+    openForm(profile);
+    return;
+  }
   if (act === 'delete') {
-    if (!confirm('删除角色“' + profile.name + '”？\n（也会删除它的存档备份）')) { btn.disabled = false; return; }
+    if (!confirm('确定删除角色“' + profile.name + '”吗？\n（该角色的本地备份也会被删除）')) { btn.disabled = false; return; }
     api('/api/profiles/' + encodeURIComponent(id) + '/delete', { method: 'POST' })
       .then(function () { done('已删除角色'); })
       .catch(function (e) { done('删除失败：' + e.message, true); });
@@ -1134,49 +1751,28 @@ document.addEventListener('click', function (ev) {
 
 $('btnNew').addEventListener('click', function () { openForm(null); });
 $('btnCancel').addEventListener('click', closeForm);
+$('btnCancel2').addEventListener('click', closeForm);
 $('btnSave').addEventListener('click', function () {
   var body = collectForm();
-  var btn = $('btnSave');
-  btn.disabled = true;
+  if (!body) return;
+  $('btnSave').disabled = true;
   api('/api/profiles', { method: 'POST', body: body })
-    .then(function () { closeForm(); toast('已保存角色设置'); refresh(); })
+    .then(function () {
+      toast('角色配置已保存');
+      closeForm();
+      refresh();
+    })
     .catch(function (e) { toast('保存失败：' + e.message, true); })
-    .finally(function () { btn.disabled = false; });
+    .finally(function () { $('btnSave').disabled = false; });
 });
 
-function loadServers() {
-  $('btnProbe').disabled = true;
-  return api('/api/servers').then(function (r) {
-    renderServers(r.servers);
-    lobbyReady = true;
-    // 重新整理後要把「上次選的那台」還原成鎖定狀態
-    var sel = state && state.selection && state.selection.server;
-    if (sel && !picked) selectServer(sel);
-    else if (picked) {
-      var row = $('servers').querySelector('.server[data-host="' + CSS.escape(String(picked.host)) + '"][data-port="' + picked.port + '"]');
-      if (row) row.setAttribute('aria-selected', 'true');
-    }
-  }).catch(function (e) { toast('探测失败：' + e.message, true); })
-    .finally(function () { $('btnProbe').disabled = false; });
-}
 $('btnProbe').addEventListener('click', loadServers);
-/* 換路由（同一台伺服器換個位址連：區域網路那條不通就換 VPN 那條）。
-   footer 每 3 秒被 refresh() 重建，所以用委派。位址靠 picked.group 的下標，不再拆字串 ——
-   IPv6 的位址本身帶冒號，split(':') 會把它切爛。密碼用 'keep'：同一台，剛打的那串不能蓋掉。 */
-document.addEventListener('click', function (ev) {
-  var chip = ev.target.closest('button[data-route-idx]');
-  if (!chip || !picked) return;
-  var a = (picked.group || [])[parseInt(chip.getAttribute('data-route-idx'), 10)];
-  if (!a || keyOf(a) === keyOf(picked)) return;
-  selectServer({ host: a.host, port: a.port, name: picked.name, source: picked.source, __group: picked.group }, 'keep');
-  toast('改用 ' + displayAddr(a) + '（同一台服务器的其他地址）');
-});
 $('btnScan').addEventListener('click', scan);
 $('btnPlay').addEventListener('click', function () { play(false); });
 $('pickProfile').addEventListener('change', function () {
   renderPicked();
   var prof = currentProfile();
-  if (prof) api('/api/select-profile', { method: 'POST', body: { profileId: prof.id } }).catch(function () { /* 選角色失敗不擋人 */ });
+  if (prof) api('/api/select-profile', { method: 'POST', body: { profileId: prof.id } }).catch(function () {});
 });
 
 $('fSearch').addEventListener('input', function () { searchQ = $('fSearch').value; renderServers(serverSnapshot); });
@@ -1184,7 +1780,6 @@ $('fSearch').addEventListener('keydown', function (ev) {
   if (ev.key === 'Escape') { $('fSearch').value = ''; searchQ = ''; renderServers(serverSnapshot); }
 });
 
-// 點列 = 選它（輸址欄接著可以直接改，等於「用這台」）
 $('servers').addEventListener('click', function (ev) {
   var row = ev.target.closest('.server');
   if (!row) return;
@@ -1192,9 +1787,19 @@ $('servers').addEventListener('click', function (ev) {
   $('btnPlay').focus();
 });
 
-// 鍵盤：↑↓ 走訪、Enter 玩、/ 聚焦搜尋。列表本身可聚焦，不需要 Tab 進去每一列。
+// 换路由
+document.addEventListener('click', function (ev) {
+  var chip = ev.target.closest('button[data-route-idx]');
+  if (!chip || !picked) return;
+  var a = (picked.group || [])[parseInt(chip.getAttribute('data-route-idx'), 10)];
+  if (!a || keyOf(a) === keyOf(picked)) return;
+  selectServer({ host: a.host, port: a.port, name: picked.name, source: picked.source, __group: picked.group }, 'keep');
+  toast('改用 ' + displayAddr(a) + '（同一台服务器）');
+});
+
+// 键盘控制
 $('servers').addEventListener('keydown', function (ev) {
-  var rows = Array.prototype.slice.call($('servers').querySelectorAll('.server'));
+  var rows = [...$('servers').querySelectorAll('.server')];
   if (!rows.length) return;
   var i = rows.findIndex(function (r) { return r.getAttribute('aria-selected') === 'true'; });
   if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
@@ -1208,6 +1813,7 @@ $('servers').addEventListener('keydown', function (ev) {
     play(false);
   }
 });
+
 document.addEventListener('keydown', function (ev) {
   if (ev.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
     ev.preventDefault();
@@ -1215,13 +1821,7 @@ document.addEventListener('keydown', function (ev) {
     $('fSearch').select();
   }
 });
-/* 位址欄是手打用的：改完就鎖它，並且把它存進收藏 —— 只在記憶體裡鎖的話，
-   下一次刷新（3 秒）它就從列表消失，玩家會以為自己打錯了。
-   解析一律交給後端 parseAddress：前端不要自己 split(':')，IPv6 寫 [::1]:24888 時會切錯。
-   密碼欄一律不動，免得蓋掉剛打的密碼。 */
-/* strict=true（失焦那一條路）：沒有冒號就不存。打到一半「192」被 tab 走就存成一台
-   192:24888 的伺服器，玩家會在一堆收藏裡看到自己手滑的殘骸。
-   strict=false（按 Enter）：這是明確意圖，裸主機名也照預設埠存。 */
+
 function commitAddress(strict) {
   var raw = $('fAddr').value.trim();
   if (!raw) return Promise.resolve(false);
@@ -1230,10 +1830,10 @@ function commitAddress(strict) {
   return api('/api/select', { method: 'POST', body: { address: raw, source: 'manual', profileId: prof ? prof.id : undefined } })
     .then(function (r) {
       selectServer({ host: r.server.host, port: r.server.port, name: r.server.name, source: r.server.source }, 'keep');
-      loadServers();                       // 讓它出現在列表裡（並被探一次）
+      loadServers();
       return true;
     })
-    .catch(function (e) { toast('这个地址不能用：' + e.message, true); return false; });
+    .catch(function (e) { toast('该地址不可用：' + e.message, true); return false; });
 }
 $('fAddr').addEventListener('change', function () { commitAddress(true); });
 $('fAddr').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commitAddress(false); play(false); } });
@@ -1241,17 +1841,18 @@ $('fPw').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') pla
 
 function loadLogs() {
   $('btnLogs').disabled = true;
+  var wrap = $('logsMsgWrap');
+  if (wrap) wrap.style.display = 'flex';
   api('/api/logs?lines=120').then(function (r) {
-    $('logs').textContent = r.text || '（没有日志——还没启动过游戏？）';
+    $('logs').textContent = r.text || '（暂无日志 —— 尚未启动过游戏）';
   }).catch(function (e) { $('logs').textContent = '读取失败：' + e.message; })
     .finally(function () { $('btnLogs').disabled = false; });
 }
 $('btnLogs').addEventListener('click', loadLogs);
 
+// 周期同步
 refresh();
 setInterval(refresh, 3000);
-loadServers();
-loadLogs();
 </script>
 </body>
 </html>
