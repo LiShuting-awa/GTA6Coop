@@ -57,3 +57,6 @@ npm-debug.log*
 # 倉庫裡不該留第二份會漂移的副本。
 design/
 
+# 原生啟動器建置需要的 WebView2 SDK（Microsoft 允許隨應用程式散布）
+!launcher/native/lib/
+!launcher/native/lib/*.dll
